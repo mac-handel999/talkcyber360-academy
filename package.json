@@ -1,0 +1,19 @@
+{
+  "name": "talkcyber360-academy",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm:client:dev\" \"npm:server:dev\"",
+    "client:dev": "npm run dev --workspace client",
+    "server:dev": "npm run dev --workspace server",
+    "build": "npm run build --workspace client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

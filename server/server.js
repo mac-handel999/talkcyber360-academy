@@ -1,0 +1,58 @@
+import 'dotenv/config'
+import express from 'express'
+import cors from 'cors'
+import { createClient } from '@supabase/supabase-js'
+import submissionsRoutes from './routes/submissions.js'
+import assignmentsRoutes from './routes/assignments.js'
+
+const app = express()
+const port = process.env.PORT || 3000
+
+// Service-role client — used for storage signed URLs and admin queries.
+// This key must never be sent to the browser.
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false } }
+)
+
+// CORS limited to the configured client URL.
+const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173'
+app.use(
+  cors({
+    origin: allowedOrigin,
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+)
+
+app.use(express.json())
+
+// Attach the service-role client to every request for routes that need it.
+app.use((req, res, next) => {
+  req.supabase = supabase
+  next()
+})
+
+app.get('/health', (req, res) => res.json({ ok: true }))
+
+app.use('/submissions', submissionsRoutes)
+app.use('/assignments', assignmentsRoutes)
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' })
+})
+
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error('Unhandled error:', err)
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500
+  const message = status < 500 ? err.message : 'Internal server error'
+  res.status(status).json({ error: message })
+})
+
+app.listen(port, () => {
+  console.log(`server running on http://localhost:${port}`)
+})
