@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { isStaffRole } from '../components/RouteGuards'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -13,7 +14,7 @@ export default function Login() {
 
   if (user) {
     const destination =
-      profile?.role === 'instructor' || profile?.role === 'admin' ? '/instructor' : from
+      isStaffRole(profile?.role) ? '/instructor' : from
     return <Navigate to={destination} replace />
   }
 

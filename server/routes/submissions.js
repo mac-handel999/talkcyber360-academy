@@ -248,7 +248,7 @@ router.get('/:id/file-url', requireAuth, async (req, res, next) => {
     if (!submission) return res.status(404).json({ error: 'Submission not found.' })
 
     const isOwner = submission.student_id === req.user.id
-    const isStaff = ['instructor', 'admin'].includes(req.profile.role)
+    const isStaff = ['instructor_admin', 'instructor', 'admin'].includes(req.profile.role)
     if (!isOwner && !isStaff) return res.status(403).json({ error: 'Forbidden.' })
 
     const { data, error: urlError } = await req.supabase.storage

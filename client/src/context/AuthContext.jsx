@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
   async function loadProfile(userId) {
     const { data } = await supabase
       .from('profiles')
-      .select('id, email, full_name, role')
+      .select('id, email, full_name, username, student_reg_no, role')
       .eq('id', userId)
       .single()
     setProfile(data || null)
@@ -49,12 +49,16 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  async function signUp(email, password, fullName) {
+  async function signUp(email, password, fullName, username, studentRegNo) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        data: {
+          full_name: fullName,
+          username,
+          student_reg_no: studentRegNo,
+        },
         emailRedirectTo: `${window.location.origin}/login`,
       },
     })

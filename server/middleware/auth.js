@@ -52,7 +52,7 @@ export function requireRole(...roles) {
 
 // Convenience alias for staff roles.
 export function requireStaff(req, res, next) {
-  return requireRole('instructor', 'admin')(req, res, next)
+  return requireRole('instructor_admin', 'instructor', 'admin')(req, res, next)
 }
 
 export default requireAuth

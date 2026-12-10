@@ -16,6 +16,7 @@ function formatDate(value) {
 export default function InstructorDashboard() {
   const { profile } = useAuth()
   const [assignments, setAssignments] = useState([])
+  const [courses, setCourses] = useState([])
   const [submissions, setSubmissions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -23,13 +24,16 @@ export default function InstructorDashboard() {
   const [statusFilter, setStatusFilter] = useState('pending')
   const [assignmentFilter, setAssignmentFilter] = useState('all')
 
-  const [draft, setDraft] = useState({ title: '', description: '', due_date: '' })
+  const [draft, setDraft] = useState({ title: '', description: '', due_date: '', course_id: '' })
+  const [courseDraft, setCourseDraft] = useState({ course_code: '', course_name: '' })
   const [creating, setCreating] = useState(false)
+  const [creatingCourse, setCreatingCourse] = useState(false)
 
   const [selectedSubmission, setSelectedSubmission] = useState(null)
   const [gradeInput, setGradeInput] = useState('')
   const [feedbackInput, setFeedbackInput] = useState('')
   const [grading, setGrading] = useState(false)
+  const [pdfUrl, setPdfUrl] = useState('')
 
   async function loadDashboard() {
     setLoading(true)
@@ -38,12 +42,19 @@ export default function InstructorDashboard() {
         apiFetch('/assignments'),
         apiFetch('/submissions'),
       ])
+      let courseList = []
+      try {
+        courseList = await apiFetch('/courses')
+      } catch {
+        courseList = []
+      }
       const sortedSubmissions = submissionList.sort((a, b) => {
         if (a.status === b.status) return new Date(b.submitted_at) - new Date(a.submitted_at)
         return a.status === 'pending' ? -1 : 1
       })
 
       setAssignments(assignmentList)
+      setCourses(courseList)
       setSubmissions(sortedSubmissions)
     } catch (err) {
       setError(err.message || 'Unable to load submissions')
@@ -53,7 +64,7 @@ export default function InstructorDashboard() {
   }
 
   useEffect(() => {
-    loadDashboard()
+    void Promise.resolve().then(loadDashboard)
   }, [])
 
   const filteredSubmissions = useMemo(() => {
@@ -65,12 +76,41 @@ export default function InstructorDashboard() {
   }, [submissions, statusFilter, assignmentFilter])
 
   const summary = useMemo(() => {
+    const gradedSubmissions = submissions.filter((submission) => submission.status === 'graded' && submission.grade !== null)
+    const average = gradedSubmissions.length
+      ? Math.round((gradedSubmissions.reduce((sum, submission) => sum + Number(submission.grade), 0) / gradedSubmissions.length) * 10) / 10
+      : 0
     return {
       pending: submissions.filter((submission) => submission.status === 'pending').length,
       graded: submissions.filter((submission) => submission.status === 'graded').length,
       students: new Set(submissions.map((submission) => submission.student_id)).size,
+      average,
     }
   }, [submissions])
+
+  async function handleCreateCourse(event) {
+    event.preventDefault()
+    if (!courseDraft.course_code.trim() || !courseDraft.course_name.trim()) {
+      setError('Course code and name are required.')
+      return
+    }
+    try {
+      setCreatingCourse(true)
+      setError('')
+      setSuccess('')
+      await apiFetch('/courses', {
+        method: 'POST',
+        body: JSON.stringify(courseDraft),
+      })
+      setCourseDraft({ course_code: '', course_name: '' })
+      setSuccess('Course created successfully.')
+      await loadDashboard()
+    } catch (err) {
+      setError(err.message || 'Failed to create course.')
+    } finally {
+      setCreatingCourse(false)
+    }
+  }
 
   async function handleCreateAssignment(event) {
     event.preventDefault()
@@ -89,10 +129,11 @@ export default function InstructorDashboard() {
           title: draft.title,
           description: draft.description,
           due_date: draft.due_date || null,
+          course_id: draft.course_id || null,
         }),
       })
 
-      setDraft({ title: '', description: '', due_date: '' })
+      setDraft({ title: '', description: '', due_date: '', course_id: '' })
       setSuccess('Assignment created successfully.')
       await loadDashboard()
     } catch (err) {
@@ -111,10 +152,17 @@ export default function InstructorDashboard() {
     }
   }
 
-  function openGradingPanel(submission) {
+  async function openGradingPanel(submission) {
     setSelectedSubmission(submission)
     setGradeInput(submission.grade ?? '')
     setFeedbackInput(submission.feedback ?? '')
+    setPdfUrl('')
+    try {
+      const data = await apiFetch(`/submissions/${submission.id}/file-url`)
+      setPdfUrl(data.url)
+    } catch (err) {
+      setError(err.message || 'Could not load the PDF.')
+    }
   }
 
   async function submitGrade(event) {
@@ -178,12 +226,58 @@ export default function InstructorDashboard() {
             <span>Students</span>
             <strong>{summary.students}</strong>
           </div>
+          <div className="stat-card">
+            <span>Average grade</span>
+            <strong>{summary.average || 0}%</strong>
+          </div>
         </div>
+      </section>
+
+      <section className="panel">
+        <h2>Create course</h2>
+        <form className="form-grid" onSubmit={handleCreateCourse}>
+          <label>
+            Course code
+            <input
+              type="text"
+              value={courseDraft.course_code}
+              onChange={(event) => setCourseDraft({ ...courseDraft, course_code: event.target.value })}
+              placeholder="TC360-101"
+            />
+          </label>
+          <label>
+            Course name
+            <input
+              type="text"
+              value={courseDraft.course_name}
+              onChange={(event) => setCourseDraft({ ...courseDraft, course_name: event.target.value })}
+              placeholder="Cybersecurity Foundations"
+            />
+          </label>
+          <button type="submit" className="primary-button" disabled={creatingCourse}>
+            {creatingCourse ? 'Creating…' : 'Create course'}
+          </button>
+        </form>
       </section>
 
       <section className="panel">
         <h2>Create assignment</h2>
         <form className="form-grid" onSubmit={handleCreateAssignment}>
+          <label>
+            Course
+            <select
+              value={draft.course_id}
+              onChange={(event) => setDraft({ ...draft, course_id: event.target.value })}
+            >
+              <option value="">No course</option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.course_code} · {course.course_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label>
             Title
             <input
@@ -301,7 +395,7 @@ export default function InstructorDashboard() {
 
       {selectedSubmission && (
         <div className="modal-overlay" onClick={() => setSelectedSubmission(null)}>
-          <div className="modal-panel" onClick={(event) => event.stopPropagation()}>
+          <div className="modal-panel grading-modal" onClick={(event) => event.stopPropagation()}>
             <div className="heading-row compact-row">
               <h3>Grade submission</h3>
               <button type="button" className="ghost-button" onClick={() => setSelectedSubmission(null)}>
@@ -309,39 +403,53 @@ export default function InstructorDashboard() {
               </button>
             </div>
 
-            <form className="form-grid modal-form" onSubmit={submitGrade}>
-              <label>
-                Grade (0-100)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  required
-                  value={gradeInput}
-                  onChange={(event) => setGradeInput(event.target.value)}
-                />
-              </label>
-
-              <label className="full-width">
-                Feedback
-                <textarea
-                  rows={5}
-                  value={feedbackInput}
-                  onChange={(event) => setFeedbackInput(event.target.value)}
-                  placeholder="Comment on the submission"
-                />
-              </label>
-
-              <div className="modal-actions">
-                <button type="button" className="secondary-button" onClick={() => openPdf(selectedSubmission.id)}>
-                  View PDF
-                </button>
-                <button type="submit" className="primary-button" disabled={grading}>
-                  {grading ? 'Saving…' : 'Save grade'}
-                </button>
+            <div className="grading-layout">
+              <div className="pdf-preview">
+                {pdfUrl ? (
+                  <iframe
+                    src={pdfUrl}
+                    title="Submitted PDF"
+                    loading="lazy"
+                  />
+                ) : (
+                  <p className="empty-state">Loading PDF preview…</p>
+                )}
               </div>
-            </form>
+
+              <form className="form-grid modal-form" onSubmit={submitGrade}>
+                <label className="full-width">
+                  Grade (0-100)
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    required
+                    value={gradeInput}
+                    onChange={(event) => setGradeInput(event.target.value)}
+                  />
+                </label>
+
+                <label className="full-width">
+                  Feedback
+                  <textarea
+                    rows={7}
+                    value={feedbackInput}
+                    onChange={(event) => setFeedbackInput(event.target.value)}
+                    placeholder="Comment on the submission"
+                  />
+                </label>
+
+                <div className="modal-actions">
+                  <button type="button" className="secondary-button" onClick={() => openPdf(selectedSubmission.id)}>
+                    Open PDF
+                  </button>
+                  <button type="submit" className="primary-button" disabled={grading}>
+                    {grading ? 'Saving…' : 'Save grade'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

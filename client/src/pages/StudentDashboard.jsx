@@ -21,6 +21,7 @@ export default function StudentDashboard() {
   const [uploadingId, setUploadingId] = useState(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [dragOverId, setDragOverId] = useState(null)
 
   async function loadDashboard() {
     setLoading(true)
@@ -40,7 +41,7 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     if (user) {
-      loadDashboard()
+      void Promise.resolve().then(loadDashboard)
     }
   }, [user])
 
@@ -180,6 +181,9 @@ export default function StudentDashboard() {
 
                   <div className="assignment-meta">
                     <span>Due: {formatDate(assignment.due_date)}</span>
+                    {assignment.courses?.course_name && (
+                      <span>{assignment.courses.course_code} · {assignment.courses.course_name}</span>
+                    )}
                     {isOverdue && <span className="overdue-tag">Overdue</span>}
                   </div>
 
@@ -199,7 +203,20 @@ export default function StudentDashboard() {
                       </button>
                     </div>
                   ) : (
-                    <div className="upload-box">
+                    <div
+                      className={`upload-box drop-zone ${dragOverId === assignment.id ? 'drag-over' : ''}`}
+                      onDragEnter={(event) => {
+                        event.preventDefault()
+                        setDragOverId(assignment.id)
+                      }}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDragLeave={() => setDragOverId(null)}
+                      onDrop={(event) => {
+                        event.preventDefault()
+                        setDragOverId(null)
+                        handleUpload(assignment.id, event.dataTransfer.files?.[0])
+                      }}
+                    >
                       <label className="file-input">
                         <input
                           type="file"

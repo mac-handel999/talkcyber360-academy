@@ -1,6 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
+export function isStaffRole(role) {
+  return role === 'instructor_admin' || role === 'instructor' || role === 'admin'
+}
+
 export function RequireAuth({ children }) {
   const { user, loading } = useAuth()
   const location = useLocation()
@@ -17,7 +21,7 @@ export function RequireRole({ roles, children }) {
 
   if (loading) return <LoadingShell />
   if (!profile || !roles.includes(profile.role)) {
-    if (profile?.role === 'instructor' || profile?.role === 'admin') {
+    if (isStaffRole(profile?.role)) {
       return <Navigate to="/instructor" replace />
     }
     return <Navigate to="/dashboard" replace />
@@ -30,7 +34,7 @@ export function HomeRedirect() {
 
   if (loading) return <LoadingShell />
   if (!user) return <Navigate to="/login" replace />
-  if (profile?.role === 'instructor' || profile?.role === 'admin') {
+  if (isStaffRole(profile?.role)) {
     return <Navigate to="/instructor" replace />
   }
   return <Navigate to="/dashboard" replace />

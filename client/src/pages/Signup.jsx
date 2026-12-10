@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext'
 
 export default function Signup() {
   const [fullName, setFullName] = useState('')
+  const [username, setUsername] = useState('')
+  const [studentRegNo, setStudentRegNo] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -14,7 +16,9 @@ export default function Signup() {
 
   if (user) {
     const destination =
-      profile?.role === 'instructor' || profile?.role === 'admin' ? '/instructor' : '/dashboard'
+      profile?.role === 'instructor_admin' || profile?.role === 'instructor' || profile?.role === 'admin'
+        ? '/instructor'
+        : '/dashboard'
     return <Navigate to={destination} replace />
   }
 
@@ -30,10 +34,18 @@ export default function Signup() {
       setError('Passwords do not match')
       return
     }
+    if (!username.trim()) {
+      setError('Username is required')
+      return
+    }
+    if (!studentRegNo.trim()) {
+      setError('Student registration number is required')
+      return
+    }
 
     setLoading(true)
     try {
-      await signUp(email, password, fullName)
+      await signUp(email, password, fullName, username.trim(), studentRegNo.trim())
       // If email confirmation is enabled, no session is returned and the
       // user must confirm their email before they can sign in.
       setNeedsConfirmation(true)
@@ -71,6 +83,22 @@ export default function Signup() {
           required
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
+        />
+        <label htmlFor="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        <label htmlFor="studentRegNo">Student registration number</label>
+        <input
+          id="studentRegNo"
+          type="text"
+          required
+          value={studentRegNo}
+          onChange={(e) => setStudentRegNo(e.target.value)}
         />
         <label htmlFor="email">Email</label>
         <input

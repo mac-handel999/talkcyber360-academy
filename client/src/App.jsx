@@ -1,6 +1,6 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
-import RequireAuth, { HomeRedirect, RequireRole } from './components/RouteGuards'
+import RequireAuth, { HomeRedirect, isStaffRole, RequireRole } from './components/RouteGuards'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
 import StudentDashboard from './pages/StudentDashboard'
@@ -30,7 +30,7 @@ function AppShell() {
     )
   }
 
-  const isStaff = profile?.role === 'instructor' || profile?.role === 'admin'
+  const isStaff = isStaffRole(profile?.role)
 
   return (
     <div className="app-shell">
@@ -88,7 +88,7 @@ function AppShell() {
             path="/instructor"
             element={
               <RequireAuth>
-                <RequireRole roles={['instructor', 'admin']}>
+                <RequireRole roles={['instructor_admin', 'instructor', 'admin']}>
                   <InstructorDashboard />
                 </RequireRole>
               </RequireAuth>

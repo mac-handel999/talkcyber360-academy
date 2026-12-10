@@ -4,6 +4,7 @@ import cors from 'cors'
 import { createClient } from '@supabase/supabase-js'
 import submissionsRoutes from './routes/submissions.js'
 import assignmentsRoutes from './routes/assignments.js'
+import coursesRoutes from './routes/courses.js'
 
 const app = express()
 const port = process.env.PORT || 3000
@@ -39,6 +40,7 @@ app.get('/health', (req, res) => res.json({ ok: true }))
 
 app.use('/submissions', submissionsRoutes)
 app.use('/assignments', assignmentsRoutes)
+app.use('/courses', coursesRoutes)
 
 // 404 handler
 app.use((req, res) => {
