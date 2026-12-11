@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" aria-labelledby="title desc">
+  <title id="title">Computer networking foundations illustration</title>
+  <desc id="desc">A router connects computers and a server through glowing network paths.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#081426"/>
+      <stop offset="1" stop-color="#102c43"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" x2="1">
+      <stop stop-color="#00dce8"/>
+      <stop offset="1" stop-color="#35e69a"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#61dbe5" stroke-opacity=".09"/>
+    </pattern>
+  </defs>
+  <rect width="720" height="405" rx="28" fill="url(#bg)"/>
+  <rect width="720" height="405" rx="28" fill="url(#grid)"/>
+  <g fill="none" stroke="url(#line)" stroke-width="4" stroke-linecap="round">
+    <path d="M360 196 175 96M360 196 545 96M360 196 175 296M360 196 545 296"/>
+    <path d="M175 96v-24m0 224v24m370-224v-24m0 224v24"/>
+  </g>
+  <g fill="#0b2031" stroke="#00dce8" stroke-width="4">
+    <rect x="311" y="158" width="98" height="76" rx="16"/>
+    <rect x="128" y="53" width="94" height="67" rx="12"/>
+    <rect x="498" y="53" width="94" height="67" rx="12"/>
+    <rect x="128" y="263" width="94" height="67" rx="12"/>
+    <rect x="498" y="263" width="94" height="67" rx="12"/>
+  </g>
+  <g fill="none" stroke="#35e69a" stroke-width="4" stroke-linecap="round">
+    <path d="M151 99h48m-48-15h48m-48 30h48"/>
+    <path d="M521 99h48m-48-15h48m-48 30h48"/>
+    <path d="M151 309h48m-48-15h48m-48 30h48"/>
+    <path d="M521 309h48m-48-15h48m-48 30h48"/>
+  </g>
+  <g fill="#eaf7ff" font-family="Arial, sans-serif" font-size="16" font-weight="700" text-anchor="middle">
+    <text x="360" y="190">ROUTER</text>
+    <text x="360" y="213" fill="#35e69a" font-size="11" letter-spacing="2">PACKETS</text>
+    <text x="175" y="144" font-size="12">DEVICE</text>
+    <text x="545" y="144" font-size="12">SERVER</text>
+    <text x="175" y="355" font-size="12">DEVICE</text>
+    <text x="545" y="355" font-size="12">DEVICE</text>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
+import { supabase } from '../lib/supabase'
 
 function formatTime(value) {
   return new Date(value).toLocaleString(undefined, {
@@ -47,10 +48,31 @@ export default function NotificationCenter({ userId }) {
     }
 
     void refresh()
-    const timer = window.setInterval(refresh, 30000)
+    const timer = window.setInterval(refresh, 120000)
+    const channel = supabase
+      .channel(`academy-notifications-${userId}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'notifications',
+        filter: `profile_id=eq.${userId}`,
+      }, refresh)
+      .subscribe((status, channelError) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('Notification live updates could not connect.', channelError)
+        }
+      })
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
     return () => {
       active = false
       window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+      void supabase.removeChannel(channel)
     }
   }, [userId])
 

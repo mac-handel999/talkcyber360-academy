@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405" role="img" aria-labelledby="title desc">
+  <title id="title">Cybersecurity learning pathways illustration</title>
+  <desc id="desc">A glowing learning path connects defensive security, governance, and cloud symbols.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#081426"/>
+      <stop offset="1" stop-color="#102c43"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" x2="1">
+      <stop stop-color="#00dce8"/>
+      <stop offset="1" stop-color="#35e69a"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#61dbe5" stroke-opacity=".09"/>
+    </pattern>
+  </defs>
+  <rect width="720" height="405" rx="28" fill="url(#bg)"/>
+  <rect width="720" height="405" rx="28" fill="url(#grid)"/>
+  <path d="M132 221c84-118 157 118 242 0s157 118 214 0" fill="none" stroke="url(#line)" stroke-linecap="round" stroke-width="6" stroke-dasharray="9 13"/>
+  <g fill="#0b2031" stroke="#00dce8" stroke-width="4">
+    <circle cx="132" cy="221" r="54"/>
+    <circle cx="374" cy="221" r="54"/>
+    <circle cx="588" cy="221" r="54"/>
+  </g>
+  <g fill="none" stroke="#35e69a" stroke-linecap="round" stroke-linejoin="round" stroke-width="6">
+    <path d="M111 221h42m-21-21v42"/>
+    <path d="M352 221h44m-22-22v44"/>
+    <path d="M563 231c0-25 43-25 43 0 0 17-11 24-22 24s-21-7-21-24Zm0-1h43"/>
+  </g>
+  <g fill="#eaf7ff" font-family="Arial, sans-serif" font-size="14" font-weight="700" text-anchor="middle" letter-spacing="1">
+    <text x="132" y="310">DEFEND</text>
+    <text x="374" y="310">ASSESS</text>
+    <text x="588" y="310">IMPROVE</text>
+  </g>
+</svg>

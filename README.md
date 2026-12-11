@@ -6,10 +6,14 @@ TalkCyber360 Academy is a responsive, installable cybersecurity learning platfor
 
 - Branded, responsive landing page and sign-in/sign-up experience with light and dark themes.
 - Self-paced courses organized into modules and lessons, including written materials, resource links, and images.
+- Ten original beginner pathways spanning cybersecurity, networking, ethical practice, testing foundations, network defense, analysis, application security, CTF labs, GRC, and cloud security.
 - Instructor course authoring, assignments, PDF submissions, grading, and feedback.
 - Module quizzes and pop-up quizzes with server-side answer grading and up to three attempts by default.
 - Private student study plans, shared Microsoft Teams class schedules, student notification inbox, and memo announcements.
 - Username-only leaderboards for recent activity, on-time submissions, learning streaks, and completed modules.
+- Instantly earned, downloadable module badges (mini-certificates), plus course completion certificates held for instructor/admin approval before download or public verification.
+- Points-based global podium, award counts, downloadable PDF credentials, and shareable verification links.
+- Supabase Realtime updates for shared course changes, submissions, schedules, credentials, notifications, and rankings.
 - Installable PWA for supported desktop and mobile browsers.
 - Sendliberty transactional email for verification and class/announcement reminders.
 
@@ -43,9 +47,10 @@ Requirements: Node.js 20.19+ and a Supabase project.
    - `SL_API_KEY` and `SL_FROM` when Sendliberty is configured.
    - `CRON_SECRET` for scheduled class reminders. Use a long random value; for example, generate one with `openssl rand -base64 32`.
 
-4. In the Supabase SQL Editor, run [`schema.sql`](./schema.sql). It creates/updates the course, quiz, activity, schedule, notification, and storage schema. Existing staff roles are migrated to `instructor_admin`; new signups receive the student role.
+4. In the Supabase SQL Editor, run [`schema.sql`](./schema.sql). It creates/updates the course, quiz, activity, award, points, schedule, notification, Realtime publication, and storage schema. Existing staff roles are migrated to `instructor_admin`; new signups receive the student role.
+5. Run [`seed-courses.sql`](./seed-courses.sql) to publish the ten beginner pathways and their starter modules, lesson notes, and introductory checkpoint quizzes. The seed can be re-run without overwriting existing course content.
 
-5. Install dependencies and start both the frontend and API:
+6. Install dependencies and start both the frontend and API:
 
    ```bash
    npm install
@@ -62,6 +67,13 @@ Requirements: Node.js 20.19+ and a Supabase project.
 - Batch sends for class notices and instructor announcements may require a Sendliberty Pro subscription. Academy batches are capped at 450 recipients per request to stay within the personal Gmail limit.
 - Configure Supabase Auth's site URL and redirect allowlist to include the deployed Academy `/login?verified=1` URL and any preview URLs you use.
 - Lesson images and assignment PDFs are stored in private Supabase buckets. PDF uploads use short-lived signed URLs and are verified server-side (10 MB maximum).
+- A module badge is earned after all its lessons are completed and every quiz in that module has a score of at least 70%. Each module badge grants 100 points; each passed quiz grants 10 points once; on-time assignment submissions grant 20 points; each active study day grants 1 point.
+- The cybersecurity and networking introductions have four guided modules each, original lesson notes, custom vector cover art, and checkpoint/pop quizzes. The other tracks start with two beginner modules each. Module badges are issued automatically after the module requirements are met; whole-course certificates remain subject to staff review.
+- Starter lessons link to selected public reference pages; TalkCyber360 Academy does not copy proprietary course lessons or media from other platforms. Instructors can add materials they own, have permission to use, or can link to under their license.
+- After all modules in a course have badges, a course certificate request is submitted for instructor/admin review. Only approved certificates are emailed to the individual student with a PDF, downloadable in the student dashboard, and visible through a public verification link. A returned request includes the review reason and can be resubmitted.
+- Module badges are immediately downloadable as PDFs and shareable through public credential verification pages. Public pages show the student's username and the credential/course details, never their email.
+- Supabase Realtime is enabled by the SQL schema for shared live-update events, inbox notifications, and owner-filtered private study plans. Live updates require an active connection; clients refresh after returning to the app if they missed events. Background Web Push is not configured.
+- The leaderboard podium places first in gold, second in bronze, and third in silver as requested. The leaderboard uses username-only identities and aggregates achievement points, badges, and approved certificates.
 
 ## Vercel deployment
 

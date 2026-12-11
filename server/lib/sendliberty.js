@@ -54,9 +54,16 @@ export function sendTemplateEmail({ to, template, data }) {
   })
 }
 
-export function sendEmail({ to, subject, html, text, replyTo }) {
+export function sendEmail({ to, subject, html, text, replyTo, attachments }) {
   return requestSendliberty('/api/send', {
-    body: { to, subject, html, text, ...(replyTo ? { replyTo } : {}) },
+    body: {
+      to,
+      subject,
+      html,
+      text,
+      ...(replyTo ? { replyTo } : {}),
+      ...(attachments ? { attachments } : {}),
+    },
   })
 }
 

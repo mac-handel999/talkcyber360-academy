@@ -38,9 +38,22 @@ create table if not exists public.courses (
   id uuid default gen_random_uuid() primary key,
   course_code text not null unique,
   course_name text not null,
+  description text not null default '',
+  level text not null default 'Beginner',
+  estimated_hours smallint not null default 4 check (estimated_hours between 1 and 200),
+  thumbnail_url text,
   instructor_id uuid references public.profiles(id) on delete restrict,
   created_at timestamptz not null default now()
 );
+alter table public.courses
+  add column if not exists description text not null default '';
+alter table public.courses
+  add column if not exists level text not null default 'Beginner';
+alter table public.courses
+  add column if not exists estimated_hours smallint not null default 4
+  check (estimated_hours between 1 and 200);
+alter table public.courses
+  add column if not exists thumbnail_url text;
 
 -- Assignments and submissions are defined before leaderboard functions reference them.
 create table if not exists public.assignments (
@@ -159,6 +172,56 @@ create table if not exists public.course_quiz_attempts (
   answers jsonb not null default '[]'::jsonb,
   submitted_at timestamptz not null default now()
 );
+
+create table if not exists public.module_badges (
+  id uuid default gen_random_uuid() primary key,
+  public_id uuid not null default gen_random_uuid() unique,
+  module_id uuid references public.course_modules(id) on delete cascade not null,
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  earned_at timestamptz not null default now(),
+  unique (module_id, student_id)
+);
+
+create table if not exists public.course_certificates (
+  id uuid default gen_random_uuid() primary key,
+  public_id uuid not null default gen_random_uuid() unique,
+  course_id uuid references public.courses(id) on delete cascade not null,
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  status text not null default 'pending_review'
+    check (status in ('pending_review', 'issuing', 'approved', 'rejected')),
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  rejection_reason text,
+  created_at timestamptz not null default now(),
+  unique (course_id, student_id)
+);
+
+create index if not exists course_certificates_review_idx
+  on public.course_certificates(status, created_at);
+
+create table if not exists public.academy_point_events (
+  id uuid default gen_random_uuid() primary key,
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  event_type text not null check (
+    event_type in ('module_badge', 'quiz_pass', 'on_time_assignment', 'active_day')
+  ),
+  source_key text not null,
+  points integer not null check (points > 0),
+  created_at timestamptz not null default now(),
+  unique (student_id, event_type, source_key)
+);
+
+create index if not exists academy_point_events_student_idx
+  on public.academy_point_events(student_id, created_at desc);
+
+create table if not exists public.academy_live_events (
+  id uuid default gen_random_uuid() primary key,
+  topic text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists academy_live_events_created_idx
+  on public.academy_live_events(created_at desc);
 
 create or replace function public.submit_course_quiz_attempt(
   p_quiz_id uuid,
@@ -317,6 +380,8 @@ create table if not exists public.notifications (
   profile_id uuid references public.profiles(id) on delete cascade not null,
   class_session_id uuid references public.class_sessions(id) on delete cascade,
   announcement_id uuid references public.academy_announcements(id) on delete cascade,
+  module_badge_id uuid references public.module_badges(id) on delete cascade,
+  certificate_id uuid references public.course_certificates(id) on delete cascade,
   title text not null,
   body text not null,
   link text,
@@ -325,6 +390,15 @@ create table if not exists public.notifications (
   unique (profile_id, class_session_id),
   unique (profile_id, announcement_id)
 );
+
+alter table public.notifications
+  add column if not exists module_badge_id uuid references public.module_badges(id) on delete cascade;
+alter table public.notifications
+  add column if not exists certificate_id uuid references public.course_certificates(id) on delete cascade;
+create unique index if not exists notifications_profile_badge_unique
+  on public.notifications(profile_id, module_badge_id);
+create unique index if not exists notifications_profile_certificate_unique
+  on public.notifications(profile_id, certificate_id);
 
 create index if not exists notifications_profile_created_idx
   on public.notifications(profile_id, created_at desc);
@@ -361,6 +435,239 @@ create trigger track_quiz_attempt_activity
   after insert on public.course_quiz_attempts
   for each row execute procedure public.track_student_learning_activity();
 
+create or replace function public.evaluate_course_awards(
+  p_student_id uuid,
+  p_course_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  module_row record;
+  badge_id uuid;
+  certificate_id uuid;
+  badges_awarded integer := 0;
+  certificate_submitted boolean := false;
+begin
+  if not exists (
+    select 1 from public.profiles
+    where id = p_student_id and role = 'student'
+  ) then
+    raise exception 'STUDENT_NOT_FOUND';
+  end if;
+  if not exists (select 1 from public.courses where id = p_course_id) then
+    raise exception 'COURSE_NOT_FOUND';
+  end if;
+
+  for module_row in
+    select module.id, module.title
+    from public.course_modules module
+    where module.course_id = p_course_id
+      and exists (
+        select 1 from public.course_lessons lesson
+        where lesson.module_id = module.id
+      )
+      and not exists (
+        select 1
+        from public.course_lessons lesson
+        where lesson.module_id = module.id
+          and not exists (
+            select 1 from public.course_lesson_progress progress
+            where progress.lesson_id = lesson.id
+              and progress.student_id = p_student_id
+          )
+      )
+      and not exists (
+        select 1
+        from public.course_quizzes quiz
+        where quiz.module_id = module.id
+          and (
+            not exists (
+              select 1 from public.course_quiz_questions question
+              where question.quiz_id = quiz.id
+            )
+            or not exists (
+              select 1
+              from public.course_quiz_attempts attempt
+              where attempt.quiz_id = quiz.id
+                and attempt.student_id = p_student_id
+                and attempt.score * 100 >= attempt.total_questions * 70
+            )
+          )
+      )
+  loop
+    insert into public.module_badges (module_id, student_id)
+    values (module_row.id, p_student_id)
+    on conflict (module_id, student_id) do nothing
+    returning id into badge_id;
+
+    if badge_id is not null then
+      badges_awarded := badges_awarded + 1;
+      insert into public.academy_point_events (student_id, event_type, source_key, points)
+      values (p_student_id, 'module_badge', module_row.id::text, 100)
+      on conflict (student_id, event_type, source_key) do nothing;
+      insert into public.notifications (
+        profile_id, module_badge_id, title, body, link
+      ) values (
+        p_student_id,
+        badge_id,
+        'Module badge earned',
+        'You completed ' || module_row.title || ' and earned a new cybersecurity badge.',
+        '/dashboard#credentials'
+      )
+      on conflict (profile_id, module_badge_id) do nothing;
+    end if;
+    badge_id := null;
+  end loop;
+
+  insert into public.academy_point_events (student_id, event_type, source_key, points)
+  select p_student_id, 'quiz_pass', quiz.id::text, 10
+  from public.course_quizzes quiz
+  where quiz.module_id in (
+    select id from public.course_modules where course_id = p_course_id
+  )
+    and exists (
+      select 1
+      from public.course_quiz_attempts attempt
+      where attempt.quiz_id = quiz.id
+        and attempt.student_id = p_student_id
+        and attempt.score * 100 >= attempt.total_questions * 70
+    )
+  on conflict (student_id, event_type, source_key) do nothing;
+
+  if exists (select 1 from public.course_modules where course_id = p_course_id)
+    and not exists (
+      select 1
+      from public.course_modules module
+      where module.course_id = p_course_id
+        and not exists (
+          select 1 from public.module_badges badge
+          where badge.module_id = module.id
+            and badge.student_id = p_student_id
+        )
+    )
+  then
+    insert into public.course_certificates (course_id, student_id)
+    values (p_course_id, p_student_id)
+    on conflict (course_id, student_id) do update
+      set status = 'pending_review',
+          reviewed_by = null,
+          reviewed_at = null,
+          rejection_reason = null
+      where public.course_certificates.status = 'rejected'
+    returning id into certificate_id;
+
+    if certificate_id is not null then
+      certificate_submitted := true;
+      insert into public.notifications (
+        profile_id, certificate_id, title, body, link
+      ) values (
+        p_student_id,
+        certificate_id,
+        'Course certificate awaiting review',
+        'Your course completion has been submitted for staff assessment and approval.',
+        '/dashboard#credentials'
+      )
+      on conflict (profile_id, certificate_id) do update
+        set title = excluded.title,
+            body = excluded.body,
+            link = excluded.link,
+            read_at = null;
+    end if;
+  end if;
+
+  return jsonb_build_object(
+    'badges_awarded', badges_awarded,
+    'certificate_submitted', certificate_submitted
+  );
+end;
+$$;
+
+revoke all on function public.evaluate_course_awards(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.evaluate_course_awards(uuid, uuid) to service_role;
+
+create or replace function public.award_daily_activity_point()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.academy_point_events (student_id, event_type, source_key, points)
+  values (new.student_id, 'active_day', new.activity_date::text, 1)
+  on conflict (student_id, event_type, source_key) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists award_daily_activity_point on public.student_activity;
+create trigger award_daily_activity_point
+  after insert on public.student_activity
+  for each row execute procedure public.award_daily_activity_point();
+
+create or replace function public.award_on_time_submission_point()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.academy_point_events (student_id, event_type, source_key, points)
+  select new.student_id, 'on_time_assignment', new.id::text, 20
+  from public.assignments assignment
+  where assignment.id = new.assignment_id
+    and assignment.due_date is not null
+    and new.submitted_at < (assignment.due_date + 1)::timestamptz
+  on conflict (student_id, event_type, source_key) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists award_on_time_submission_point on public.submissions;
+create trigger award_on_time_submission_point
+  after insert on public.submissions
+  for each row execute procedure public.award_on_time_submission_point();
+
+create or replace function public.publish_academy_live_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.academy_live_events (topic)
+  values (tg_table_name);
+  delete from public.academy_live_events
+  where created_at < now() - interval '14 days';
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.publish_academy_live_event() from public, anon, authenticated;
+
+do $$
+declare
+  table_name text;
+begin
+  foreach table_name in array array[
+    'courses', 'course_modules', 'course_lessons', 'course_quizzes',
+    'course_quiz_attempts', 'course_lesson_progress', 'assignments',
+    'submissions', 'class_sessions', 'academy_announcements',
+    'module_badges', 'course_certificates', 'academy_point_events'
+  ]
+  loop
+    execute format('drop trigger if exists academy_live_event on public.%I', table_name);
+    execute format(
+      'create trigger academy_live_event after insert or update or delete on public.%I for each row execute procedure public.publish_academy_live_event()',
+      table_name
+    );
+  end loop;
+end;
+$$;
+
 create or replace function public.get_academy_leaderboard()
 returns jsonb
 language sql
@@ -372,6 +679,32 @@ as $$
     select id, username
     from public.profiles
     where role = 'student' and username is not null
+  ),
+  point_scores as (
+    select student_id, coalesce(sum(points), 0)::integer as value
+    from public.academy_point_events
+    group by student_id
+  ),
+  badge_scores as (
+    select student_id, count(*)::integer as value
+    from public.module_badges
+    group by student_id
+  ),
+  certificate_scores as (
+    select student_id, count(*)::integer as value
+    from public.course_certificates
+    where status = 'approved'
+    group by student_id
+  ),
+  overall_scores as (
+    select s.username,
+      coalesce(points.value, 0)::integer as points,
+      coalesce(badges.value, 0)::integer as badges,
+      coalesce(certificates.value, 0)::integer as certificates
+    from students s
+    left join point_scores points on points.student_id = s.id
+    left join badge_scores badges on badges.student_id = s.id
+    left join certificate_scores certificates on certificates.student_id = s.id
   ),
   active_scores as (
     select s.id, s.username, count(a.activity_date)::integer as value
@@ -431,6 +764,21 @@ as $$
     group by s.id, s.username
   )
   select jsonb_build_object(
+    'overall', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'username', ranked.username,
+        'points', ranked.points,
+        'badges', ranked.badges,
+        'certificates', ranked.certificates
+      ) order by ranked.points desc, ranked.username)
+      from (
+        select username, points, badges, certificates
+        from overall_scores
+        where points > 0 or badges > 0 or certificates > 0
+        order by points desc, username
+        limit 20
+      ) ranked
+    ), '[]'::jsonb),
     'active', coalesce((
       select jsonb_agg(jsonb_build_object('username', ranked.username, 'value', ranked.value)
         order by ranked.value desc, ranked.username)
@@ -495,6 +843,10 @@ alter table public.class_sessions enable row level security;
 alter table public.academy_announcements enable row level security;
 alter table public.notifications enable row level security;
 alter table public.student_activity enable row level security;
+alter table public.module_badges enable row level security;
+alter table public.course_certificates enable row level security;
+alter table public.academy_point_events enable row level security;
+alter table public.academy_live_events enable row level security;
 alter table public.assignments enable row level security;
 alter table public.submissions enable row level security;
 
@@ -662,6 +1014,28 @@ drop policy if exists "student_activity_insert" on public.student_activity;
 drop policy if exists "student_activity_update" on public.student_activity;
 drop policy if exists "student_activity_delete" on public.student_activity;
 
+drop policy if exists "module_badges_select" on public.module_badges;
+create policy "module_badges_select" on public.module_badges
+  for select using (
+    auth.uid() = student_id
+    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+drop policy if exists "course_certificates_select" on public.course_certificates;
+create policy "course_certificates_select" on public.course_certificates
+  for select using (
+    auth.uid() = student_id
+    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+drop policy if exists "academy_point_events_select" on public.academy_point_events;
+create policy "academy_point_events_select" on public.academy_point_events
+  for select using (auth.uid() = student_id);
+drop policy if exists "academy_live_events_select" on public.academy_live_events;
+create policy "academy_live_events_select" on public.academy_live_events
+  for select using (auth.uid() is not null);
+drop policy if exists "academy_live_events_insert" on public.academy_live_events;
+drop policy if exists "academy_live_events_update" on public.academy_live_events;
+drop policy if exists "academy_live_events_delete" on public.academy_live_events;
+
 drop policy if exists "course_lessons_insert" on public.course_lessons;
 create policy "course_lessons_insert" on public.course_lessons
   for insert with check (
@@ -756,6 +1130,28 @@ on conflict (id) do update
   set public = false,
       file_size_limit = 5242880,
       allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+grant select on public.academy_live_events to authenticated;
+
+do $$
+declare
+  realtime_table text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach realtime_table in array array['academy_live_events', 'notifications', 'personal_study_schedule']
+    loop
+      if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = realtime_table
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', realtime_table);
+      end if;
+    end loop;
+  end if;
+end;
+$$;
 
 -- Uploads and downloads go through the backend, which uses the service-role key.
 drop policy if exists "assignments_upload" on storage.objects;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
+import useAcademyRealtime from '../hooks/useAcademyRealtime'
 import { supabase } from '../lib/supabase'
 
 const statusOptions = ['all', 'pending', 'graded']
@@ -38,6 +39,7 @@ export default function InstructorDashboard() {
   const [lessons, setLessons] = useState([])
   const [quizzes, setQuizzes] = useState([])
   const [classSessions, setClassSessions] = useState([])
+  const [certificateRequests, setCertificateRequests] = useState([])
   const [recipients, setRecipients] = useState([])
   const [submissions, setSubmissions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -90,10 +92,10 @@ export default function InstructorDashboard() {
   const [grading, setGrading] = useState(false)
   const [pdfUrl, setPdfUrl] = useState('')
 
-  async function loadDashboard() {
-    setLoading(true)
+  async function loadDashboard({ silent = false } = {}) {
+    if (!silent) setLoading(true)
     try {
-      const [assignmentList, submissionList, courseList, moduleList, lessonList, quizList, sessionList, recipientList] = await Promise.all([
+      const [assignmentList, submissionList, courseList, moduleList, lessonList, quizList, sessionList, recipientList, certificateList] = await Promise.all([
         apiFetch('/assignments'),
         apiFetch('/submissions'),
         apiFetch('/courses'),
@@ -102,6 +104,7 @@ export default function InstructorDashboard() {
         apiFetch('/courses/quizzes'),
         apiFetch('/academy/schedule/classes'),
         apiFetch('/emails/recipients'),
+        apiFetch('/academy/certificates/review'),
       ])
       const sortedSubmissions = submissionList.sort((a, b) => {
         if (a.status === b.status) return new Date(b.submitted_at) - new Date(a.submitted_at)
@@ -115,13 +118,19 @@ export default function InstructorDashboard() {
       setQuizzes(quizList)
       setClassSessions(sessionList)
       setRecipients(recipientList)
+      setCertificateRequests(certificateList)
       setSubmissions(sortedSubmissions)
     } catch (err) {
       setError(err.message || 'Unable to load submissions')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  useAcademyRealtime(() => loadDashboard({ silent: true }), {
+    channelName: `instructor-dashboard-${profile?.id || 'staff'}`,
+    userId: profile?.id,
+  })
 
   useEffect(() => {
     void Promise.resolve().then(loadDashboard)
@@ -407,6 +416,29 @@ export default function InstructorDashboard() {
     }
   }
 
+  async function reviewCertificate(certificate, decision) {
+    let reason
+    if (decision === 'reject') {
+      reason = window.prompt('Please explain what the student needs to improve:')
+      if (reason === null) return
+      if (!reason.trim()) {
+        setError('A reason is required when returning a certificate for review.')
+        return
+      }
+    }
+    try {
+      const result = await apiFetch(`/academy/certificates/${certificate.id}/${decision}`, {
+        method: 'POST',
+        body: JSON.stringify(decision === 'reject' ? { reason } : {}),
+      })
+      setCertificateRequests((current) => current.filter((item) => item.id !== certificate.id))
+      setSuccess(decision === 'approve' ? 'Certificate approved and issued.' : 'Certificate returned to the student for review.')
+      setError(result.email_warning || result.notification_warning || '')
+    } catch (reviewError) {
+      setError(reviewError.message || 'Could not review certificate.')
+    }
+  }
+
   async function handleCreateClass(event) {
     event.preventDefault()
     try {
@@ -614,6 +646,45 @@ export default function InstructorDashboard() {
             <strong>{summary.average || 0}%</strong>
           </div>
         </div>
+      </section>
+
+      <section className="panel certificate-review-panel">
+        <div className="heading-row compact-row">
+          <div>
+            <p className="eyebrow">Academic verification</p>
+            <h2>Certificate approvals</h2>
+          </div>
+          <span className="self-paced-note">{certificateRequests.length} awaiting review</span>
+        </div>
+        {certificateRequests.length ? (
+          <div className="certificate-review-list">
+            {certificateRequests.map((certificate) => (
+              <article className="certificate-review-item" key={certificate.id}>
+                <div>
+                  <strong>@{certificate.profiles.username || certificate.profiles.full_name || 'learner'}</strong>
+                  <span>{certificate.courses.course_code} · {certificate.courses.course_name}</span>
+                  <span>
+                    Completion evidence: {certificate.completion_evidence.length} of {certificate.total_modules} modules
+                    {certificate.completion_evidence.length
+                      ? ` — ${certificate.completion_evidence.join(', ')}`
+                      : ''}
+                  </span>
+                  <time dateTime={certificate.created_at}>
+                    Submitted {new Date(certificate.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+                  </time>
+                </div>
+                <div className="credential-actions">
+                  <button type="button" className="primary-button" onClick={() => reviewCertificate(certificate, 'approve')}>
+                    Approve and issue
+                  </button>
+                  <button type="button" className="ghost-button" onClick={() => reviewCertificate(certificate, 'reject')}>
+                    Return for review
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : <p className="empty-state">No completed programme certificates are waiting for approval.</p>}
       </section>
 
       <section className="panel">

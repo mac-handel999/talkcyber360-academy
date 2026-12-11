@@ -8,6 +8,7 @@ import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
 import LandingPage from './pages/LandingPage'
 import Leaderboard from './pages/Leaderboard'
+import CredentialVerification from './pages/CredentialVerification'
 import NotificationCenter from './components/NotificationCenter'
 import './App.css'
 
@@ -151,6 +152,7 @@ function AppShell() {
           <Route path="/" element={<LandingPage isAuthenticated={Boolean(user)} isStaff={isStaff} />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/certificates/:publicId" element={<CredentialVerification />} />
           <Route
             path="/dashboard"
             element={

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { apiFetch } from '../lib/api'
+import { API_BASE, apiFetch } from '../lib/api'
+import useAcademyRealtime from '../hooks/useAcademyRealtime'
 import { supabase } from '../lib/supabase'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -28,6 +29,7 @@ function defaultStudyTimes() {
 
 export default function StudentDashboard() {
   const { user, profile } = useAuth()
+  const [awards, setAwards] = useState({ badges: [], certificates: [], points: 0 })
   const [courses, setCourses] = useState([])
   const [modules, setModules] = useState([])
   const [lessons, setLessons] = useState([])
@@ -49,8 +51,18 @@ export default function StudentDashboard() {
   const [success, setSuccess] = useState('')
   const [dragOverId, setDragOverId] = useState(null)
 
-  async function loadDashboard() {
-    setLoading(true)
+  const refreshAwards = useCallback(async () => {
+    try {
+      await apiFetch('/academy/awards/evaluate', { method: 'POST' })
+      setAwards(await apiFetch('/academy/awards/mine'))
+    } catch (awardError) {
+      console.error('Could not refresh course awards.', awardError)
+      setError('Your learning was saved, but award status could not be refreshed.')
+    }
+  }, [])
+
+  const loadDashboard = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true)
     try {
       const [courseList, moduleList, lessonList, quizList, list, submissionList, studyPlan, sessions] = await Promise.all([
         apiFetch('/courses'),
@@ -70,12 +82,19 @@ export default function StudentDashboard() {
       setSubmissions(submissionList)
       setStudySchedule(studyPlan)
       setClassSessions(sessions)
+      await refreshAwards()
     } catch (err) {
       setError(err.message || 'Unable to load dashboard')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
-  }
+  }, [refreshAwards])
+
+  useAcademyRealtime(() => loadDashboard({ silent: true }), {
+    channelName: `student-dashboard-${user?.id || 'anonymous'}`,
+    userId: user?.id,
+    includePrivateSchedule: true,
+  })
 
   useEffect(() => {
     if (user) {
@@ -84,7 +103,7 @@ export default function StudentDashboard() {
         console.error('Could not record learning activity.', activityError)
       })
     }
-  }, [user])
+  }, [user, loadDashboard])
 
   const assignmentMap = useMemo(() => {
     const map = new Map()
@@ -173,6 +192,7 @@ export default function StudentDashboard() {
         ? { ...item, completed_at: completed ? null : progress.completed_at }
         : item))
       if (!completed) {
+        await refreshAwards()
         apiFetch('/academy/activity/heartbeat', { method: 'POST' }).catch((activityError) => {
           console.error('Could not record lesson activity.', activityError)
         })
@@ -216,6 +236,16 @@ export default function StudentDashboard() {
     }
   }
 
+  async function resubmitCertificate(certificate) {
+    try {
+      await apiFetch(`/academy/certificates/${certificate.id}/resubmit`, { method: 'POST' })
+      await refreshAwards()
+      setSuccess('Certificate resubmitted for staff review.')
+    } catch (requestError) {
+      setError(requestError.message || 'Could not resubmit your certificate.')
+    }
+  }
+
   async function submitQuiz(quiz) {
     const answers = quizAnswers[quiz.id] || {}
     if (quiz.questions.some((question) => answers[question.id] === undefined)) {
@@ -238,6 +268,7 @@ export default function StudentDashboard() {
       setQuizzes((current) => current.map((item) => item.id === quiz.id
         ? { ...item, attempts: [...item.attempts, result] }
         : item))
+      await refreshAwards()
       apiFetch('/academy/activity/heartbeat', { method: 'POST' }).catch((activityError) => {
         console.error('Could not record quiz activity.', activityError)
       })
@@ -298,6 +329,56 @@ export default function StudentDashboard() {
 
       {error && <div className="notice error">{error}</div>}
       {success && <div className="notice success">{success}</div>}
+
+      <section className="panel" id="credentials">
+        <div className="heading-row compact-row">
+          <div>
+            <p className="eyebrow">Verified learning achievements</p>
+            <h2>Your credentials</h2>
+          </div>
+          <span className="credential-points">{awards.points.toLocaleString()} Pts</span>
+        </div>
+        <div className="credential-section">
+          <h3>Module badges and mini-certificates</h3>
+          {awards.badges.length ? (
+            <div className="credential-grid">
+              {awards.badges.map((badge) => (
+                <CredentialCard
+                  key={badge.id}
+                  title={badge.course_modules.title}
+                  subtitle={`${badge.course_modules.courses.course_code} · ${badge.course_modules.courses.course_name}`}
+                  date={badge.earned_at}
+                  publicId={badge.public_id}
+                  kind="badges"
+                />
+              ))}
+            </div>
+          ) : <p className="empty-state">Complete a module’s lessons and pass each quiz with at least 70% to earn its badge.</p>}
+        </div>
+        <div className="credential-section">
+          <h3>Programme certificates</h3>
+          {awards.certificates.length ? (
+            <div className="credential-grid">
+              {awards.certificates.map((certificate) => (
+                <CredentialCard
+                  key={certificate.id}
+                  title={certificate.courses.course_name}
+                  subtitle={certificate.status === 'approved'
+                    ? 'Approved and ready to share'
+                    : certificate.status === 'rejected'
+                      ? `Review requested: ${certificate.rejection_reason}`
+                      : 'Submitted for staff assessment'}
+                  date={certificate.reviewed_at || certificate.created_at}
+                  publicId={certificate.public_id}
+                  kind="certificates"
+                  status={certificate.status}
+                  onResubmit={certificate.status === 'rejected' ? () => resubmitCertificate(certificate) : null}
+                />
+              ))}
+            </div>
+          ) : <p className="empty-state">Finish every module to submit your programme certificate for staff review.</p>}
+        </div>
+      </section>
 
       <section className="panel" id="class-schedule">
         <div className="heading-row compact-row">
@@ -432,12 +513,30 @@ export default function StudentDashboard() {
 
               return (
                 <article className="self-paced-course" key={course.id}>
-                  <div className="self-paced-course-heading">
+                  <div className="self-paced-course-banner">
                     <div>
-                      <p className="eyebrow">{course.course_code}</p>
-                      <h3>{course.course_name}</h3>
+                      <div className="self-paced-course-heading">
+                        <div>
+                          <p className="eyebrow">{course.course_code}</p>
+                          <h3>{course.course_name}</h3>
+                        </div>
+                        <span>{completedCount}/{courseLessons.length} complete</span>
+                      </div>
+                      {course.description && <p className="course-description">{course.description}</p>}
+                      <div className="course-learning-meta">
+                        <span>{course.level || 'Beginner'}</span>
+                        <span>{course.estimated_hours || 4} guided hours</span>
+                        <span>{courseModules.length} modules</span>
+                      </div>
                     </div>
-                    <span>{completedCount}/{courseLessons.length} complete</span>
+                    {course.thumbnail_url && (
+                      <img
+                        className="course-cover-image"
+                        src={course.thumbnail_url}
+                        alt={`${course.course_name} course illustration`}
+                        loading="lazy"
+                      />
+                    )}
                   </div>
                   <div
                     className="course-progress-track"
@@ -741,5 +840,78 @@ function QuizDisplay({
         </div>
       )}
     </>
+  )
+}
+
+function CredentialCard({ title, subtitle, date, publicId, kind, status = 'earned', onResubmit }) {
+  const [message, setMessage] = useState('')
+
+  async function shareCredential() {
+    const url = `${window.location.origin}/certificates/${publicId}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${title} · TalkCyber360 Academy`, url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        setMessage('Verified link copied.')
+      }
+    } catch (shareError) {
+      if (shareError.name !== 'AbortError') {
+        console.error('Could not share credential.', shareError)
+        setMessage('Could not share this credential.')
+      }
+    }
+  }
+
+  async function downloadCredential() {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const response = await fetch(`${API_BASE}/academy/${kind}/${publicId}/download`, {
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        throw new Error(body.error || 'Could not download credential.')
+      }
+      const blobUrl = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = blobUrl
+      link.download = `talkcyber360-${kind.slice(0, -1)}-${publicId}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30000)
+      setMessage('Credential downloaded.')
+    } catch (downloadError) {
+      console.error('Could not download credential.', downloadError)
+      setMessage(downloadError.message || 'Could not download credential.')
+    }
+  }
+
+  return (
+    <article className={`credential-card credential-${status}`}>
+      <span className="credential-emblem" aria-hidden="true">{kind === 'badges' ? '✦' : '▤'}</span>
+      <div className="credential-details">
+        <h4>{title}</h4>
+        <p>{subtitle}</p>
+        <time dateTime={date}>{new Date(date).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
+      </div>
+      {(kind === 'badges' || status === 'approved' || onResubmit) && (
+        <div className="credential-actions">
+          {onResubmit && (
+            <button type="button" className="secondary-button" onClick={onResubmit}>
+              Resubmit for approval
+            </button>
+          )}
+          {(kind === 'badges' || status === 'approved') && (
+            <>
+          <button type="button" className="secondary-button" onClick={downloadCredential}>Download PDF</button>
+          <button type="button" className="ghost-button" onClick={shareCredential}>Share</button>
+            </>
+          )}
+        </div>
+      )}
+      {message && <small className="credential-message" role="status">{message}</small>}
+    </article>
   )
 }

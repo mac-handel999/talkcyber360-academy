@@ -209,7 +209,7 @@ router.get('/', requireAuth, async (req, res, next) => {
   try {
     const { data, error } = await req.supabase
       .from('courses')
-      .select('id, course_code, course_name, instructor_id, created_at')
+      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, created_at')
       .order('course_name')
     if (error) return next(error)
     return res.json(data)

@@ -1,7 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
 import { Router } from 'express'
 import { requireAuth, requireRole, requireStaff } from '../middleware/auth.js'
-import { sendBatchEmail } from '../lib/sendliberty.js'
+import { createCredentialPdf } from '../lib/credentials.js'
+import { sendBatchEmail, sendEmail } from '../lib/sendliberty.js'
 
 const router = Router()
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -67,6 +68,12 @@ function escapeHtml(value) {
     '"': '&quot;',
     "'": '&#39;',
   })[character])
+}
+
+function academyOrigin() {
+  const configured = process.env.CLIENT_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5173')
+  return new URL(configured).origin
 }
 
 async function getStudents(supabase) {
@@ -162,6 +169,392 @@ router.get('/leaderboard', requireAuth, async (req, res, next) => {
     const { data, error } = await req.supabase.rpc('get_academy_leaderboard')
     if (error) return next(error)
     return res.json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/awards/mine', requireAuth, requireRole('student'), async (req, res, next) => {
+  try {
+    const [badgesResult, certificatesResult, pointsResult] = await Promise.all([
+      req.supabase
+        .from('module_badges')
+        .select('id, public_id, earned_at, course_modules(title, course_id, courses(course_code, course_name))')
+        .eq('student_id', req.user.id)
+        .order('earned_at', { ascending: false }),
+      req.supabase
+        .from('course_certificates')
+        .select('id, public_id, status, created_at, reviewed_at, rejection_reason, courses(course_code, course_name)')
+        .eq('student_id', req.user.id)
+        .order('created_at', { ascending: false }),
+      req.supabase
+        .from('academy_point_events')
+        .select('points')
+        .eq('student_id', req.user.id),
+    ])
+    if (badgesResult.error) return next(badgesResult.error)
+    if (certificatesResult.error) return next(certificatesResult.error)
+    if (pointsResult.error) return next(pointsResult.error)
+    return res.json({
+      badges: badgesResult.data,
+      certificates: certificatesResult.data,
+      points: pointsResult.data.reduce((total, event) => total + event.points, 0),
+    })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.post('/awards/evaluate', requireAuth, requireRole('student'), async (req, res, next) => {
+  try {
+    const { data: courses, error: coursesError } = await req.supabase
+      .from('courses')
+      .select('id')
+    if (coursesError) return next(coursesError)
+    const results = await Promise.all(courses.map(async (course) => {
+      const { data, error } = await req.supabase.rpc('evaluate_course_awards', {
+        p_student_id: req.user.id,
+        p_course_id: course.id,
+      })
+      if (error) throw error
+      return data
+    }))
+    return res.json({
+      badges_awarded: results.reduce((total, result) => total + result.badges_awarded, 0),
+      certificates_submitted: results.filter((result) => result.certificate_submitted).length,
+    })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/certificates/review', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { data: requests, error } = await req.supabase
+      .from('course_certificates')
+      .select('id, student_id, created_at, profiles!course_certificates_student_id_fkey(username, full_name), courses(id, course_code, course_name)')
+      .eq('status', 'pending_review')
+      .order('created_at')
+      .limit(100)
+    if (error) return next(error)
+    if (!requests.length) return res.json([])
+
+    const courseIds = [...new Set(requests.map((request) => request.courses.id))]
+    const studentIds = [...new Set(requests.map((request) => request.student_id))]
+    const { data: modules, error: modulesError } = await req.supabase
+      .from('course_modules')
+      .select('id, course_id, title')
+      .in('course_id', courseIds)
+    if (modulesError) return next(modulesError)
+    if (!modules.length) return res.json(requests.map((request) => ({
+      ...request,
+      completion_evidence: [],
+      total_modules: 0,
+    })))
+    const { data: badges, error: badgesError } = await req.supabase
+      .from('module_badges')
+      .select('student_id, module_id')
+      .in('student_id', studentIds)
+      .in('module_id', modules.map((module) => module.id))
+    if (badgesError) return next(badgesError)
+
+    return res.json(requests.map((request) => {
+      const courseModules = modules.filter((module) => module.course_id === request.courses.id)
+      const completedModuleIds = new Set(badges
+        .filter((badge) => badge.student_id === request.student_id)
+        .map((badge) => badge.module_id))
+      return {
+        ...request,
+        completion_evidence: courseModules
+          .filter((module) => completedModuleIds.has(module.id))
+          .map((module) => module.title),
+        total_modules: courseModules.length,
+      }
+    }))
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.post('/certificates/:id/resubmit', requireAuth, requireRole('student'), async (req, res, next) => {
+  try {
+    if (!UUID_PATTERN.test(req.params.id)) return res.status(400).json({ error: 'A valid certificate id is required.' })
+    const { data: certificate, error: certificateError } = await req.supabase
+      .from('course_certificates')
+      .select('id, course_id, status')
+      .eq('id', req.params.id)
+      .eq('student_id', req.user.id)
+      .maybeSingle()
+    if (certificateError) return next(certificateError)
+    if (!certificate || certificate.status !== 'rejected') {
+      return res.status(409).json({ error: 'Only a returned certificate can be resubmitted.' })
+    }
+    const { data, error } = await req.supabase.rpc('evaluate_course_awards', {
+      p_student_id: req.user.id,
+      p_course_id: certificate.course_id,
+    })
+    if (error) return next(error)
+    if (!data.certificate_submitted) {
+      return res.status(409).json({ error: 'The programme completion requirements are not currently met.' })
+    }
+    return res.json({ status: 'pending_review' })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.post('/certificates/:id/approve', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    if (!UUID_PATTERN.test(req.params.id)) return res.status(400).json({ error: 'A valid certificate id is required.' })
+    let { data: certificate, error: certificateError } = await req.supabase
+      .from('course_certificates')
+      .select('id, public_id, status, student_id, courses(course_code, course_name), profiles!course_certificates_student_id_fkey(email, full_name, username)')
+      .eq('id', req.params.id)
+      .maybeSingle()
+    if (certificateError) return next(certificateError)
+    if (!certificate) return res.status(404).json({ error: 'Certificate request not found.' })
+    if (certificate.status === 'issuing') {
+      const { error: recoveryError } = await req.supabase
+        .from('course_certificates')
+        .update({ status: 'pending_review', reviewed_by: null, reviewed_at: null })
+        .eq('id', certificate.id)
+        .eq('status', 'issuing')
+        .lt('reviewed_at', new Date(Date.now() - 10 * 60 * 1000).toISOString())
+      if (recoveryError) return next(recoveryError)
+      const { data: refreshedCertificate, error: refreshError } = await req.supabase
+        .from('course_certificates')
+        .select('id, public_id, status, student_id, courses(course_code, course_name), profiles!course_certificates_student_id_fkey(email, full_name, username)')
+        .eq('id', certificate.id)
+        .maybeSingle()
+      if (refreshError) return next(refreshError)
+      certificate = refreshedCertificate
+    }
+    if (certificate.status !== 'pending_review') {
+      return res.status(409).json({ error: `Certificate request is already ${certificate.status}.` })
+    }
+
+    const { data: claimed, error: claimError } = await req.supabase
+      .from('course_certificates')
+      .update({ status: 'issuing', reviewed_by: req.user.id, reviewed_at: new Date().toISOString() })
+      .eq('id', certificate.id)
+      .eq('status', 'pending_review')
+      .select('id')
+      .maybeSingle()
+    if (claimError) return next(claimError)
+    if (!claimed) return res.status(409).json({ error: 'Another staff member is reviewing this certificate.' })
+
+    const verificationUrl = `${academyOrigin()}/certificates/${certificate.public_id}`
+    let pdf
+    try {
+      pdf = await createCredentialPdf({
+        kind: 'certificate',
+        student: certificate.profiles,
+        course: `${certificate.courses.course_code} · ${certificate.courses.course_name}`,
+        publicId: certificate.public_id,
+        issuedAt: new Date().toISOString(),
+        verificationUrl,
+      })
+    } catch (pdfError) {
+      const { error: releaseError } = await req.supabase
+        .from('course_certificates')
+        .update({ status: 'pending_review', reviewed_by: null, reviewed_at: null })
+        .eq('id', certificate.id)
+        .eq('status', 'issuing')
+      if (releaseError) console.error('Certificate PDF generation failed and review claim could not be released.', { certificateId: certificate.id })
+      return next(pdfError)
+    }
+
+    const reviewedAt = new Date().toISOString()
+    const { error: approveError } = await req.supabase
+      .from('course_certificates')
+      .update({ status: 'approved', reviewed_by: req.user.id, reviewed_at: reviewedAt, rejection_reason: null })
+      .eq('id', certificate.id)
+      .eq('status', 'issuing')
+    if (approveError) {
+      const { error: releaseError } = await req.supabase
+        .from('course_certificates')
+        .update({ status: 'pending_review', reviewed_by: null, reviewed_at: null })
+        .eq('id', certificate.id)
+        .eq('status', 'issuing')
+      if (releaseError) console.error('Certificate approval failed and review claim could not be released.', { certificateId: certificate.id })
+      return next(approveError)
+    }
+
+    const { error: notificationError } = await req.supabase
+      .from('notifications')
+      .upsert({
+        profile_id: certificate.student_id,
+        certificate_id: certificate.id,
+        title: 'Your certificate is approved',
+        body: `${certificate.courses.course_name} certificate is ready to download and share.`,
+        link: '/dashboard#credentials',
+        read_at: null,
+      }, { onConflict: 'profile_id,certificate_id' })
+    if (notificationError) {
+      console.error('Certificate was approved but the student inbox notification failed.', { certificateId: certificate.id })
+    }
+
+    let emailWarning
+    try {
+      await sendEmail({
+        to: certificate.profiles.email,
+        subject: `Your TalkCyber360 Academy certificate: ${certificate.courses.course_name}`,
+        html: `<p>Hello ${escapeHtml(certificate.profiles.full_name || certificate.profiles.username || 'learner')},</p><p>Your certificate for <strong>${escapeHtml(certificate.courses.course_name)}</strong> has been reviewed and approved.</p><p><a href="${verificationUrl}">View and share your verified certificate</a>. A PDF copy is attached.</p>`,
+        text: `Your certificate for ${certificate.courses.course_name} has been approved. View and share it at ${verificationUrl}. A PDF copy is attached.`,
+        attachments: [{
+          filename: `talkcyber360-certificate-${certificate.public_id}.pdf`,
+          content: pdf.toString('base64'),
+          type: 'application/pdf',
+        }],
+      })
+    } catch (emailError) {
+      console.error('Certificate was approved but its email could not be sent.', { status: emailError.status })
+      emailWarning = 'Certificate approved, but the email could not be sent.'
+    }
+
+    return res.json({
+      status: 'approved',
+      public_id: certificate.public_id,
+      verification_url: verificationUrl,
+      ...(emailWarning ? { email_warning: emailWarning } : {}),
+      ...(notificationError ? { notification_warning: 'Certificate approved, but the inbox notification could not be delivered.' } : {}),
+    })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.post('/certificates/:id/reject', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    if (!UUID_PATTERN.test(req.params.id)) return res.status(400).json({ error: 'A valid certificate id is required.' })
+    const reason = req.body?.reason
+    if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 1000) {
+      return res.status(400).json({ error: 'Provide a rejection reason of 1000 characters or fewer.' })
+    }
+    const { data, error } = await req.supabase
+      .from('course_certificates')
+      .update({
+        status: 'rejected',
+        reviewed_by: req.user.id,
+        reviewed_at: new Date().toISOString(),
+        rejection_reason: reason.trim(),
+      })
+      .eq('id', req.params.id)
+      .eq('status', 'pending_review')
+      .select('id, student_id')
+      .maybeSingle()
+    if (error) return next(error)
+    if (!data) return res.status(409).json({ error: 'Certificate request is no longer awaiting review.' })
+    const { error: notificationError } = await req.supabase
+      .from('notifications')
+      .upsert({
+        profile_id: data.student_id,
+        certificate_id: data.id,
+        title: 'Certificate needs another review',
+        body: reason.trim(),
+        link: '/dashboard#credentials',
+        read_at: null,
+      }, { onConflict: 'profile_id,certificate_id' })
+    if (notificationError) return next(notificationError)
+    return res.json({ status: 'rejected' })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/certificates/verify/:publicId', async (req, res, next) => {
+  try {
+    if (!UUID_PATTERN.test(req.params.publicId)) return res.status(404).json({ error: 'Credential not found.' })
+    const { data: certificate, error: certificateError } = await req.supabase
+      .from('course_certificates')
+      .select('public_id, reviewed_at, profiles!course_certificates_student_id_fkey(username), courses(course_code, course_name)')
+      .eq('public_id', req.params.publicId)
+      .eq('status', 'approved')
+      .maybeSingle()
+    if (certificateError) return next(certificateError)
+    if (certificate) {
+      return res.json({
+        type: 'course_certificate',
+        public_id: certificate.public_id,
+        username: certificate.profiles.username,
+        course_code: certificate.courses.course_code,
+        title: certificate.courses.course_name,
+        issued_at: certificate.reviewed_at,
+      })
+    }
+    const { data: badge, error: badgeError } = await req.supabase
+      .from('module_badges')
+      .select('public_id, earned_at, profiles!module_badges_student_id_fkey(username), course_modules(title, courses(course_code, course_name))')
+      .eq('public_id', req.params.publicId)
+      .maybeSingle()
+    if (badgeError) return next(badgeError)
+    if (!badge) return res.status(404).json({ error: 'Credential not found.' })
+    return res.json({
+      type: 'module_badge',
+      public_id: badge.public_id,
+      username: badge.profiles.username,
+      course_code: badge.course_modules.courses.course_code,
+      course_name: badge.course_modules.courses.course_name,
+      title: badge.course_modules.title,
+      issued_at: badge.earned_at,
+    })
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/badges/:publicId/download', requireAuth, async (req, res, next) => {
+  try {
+    if (!UUID_PATTERN.test(req.params.publicId)) return res.status(404).json({ error: 'Badge not found.' })
+    const { data: badge, error } = await req.supabase
+      .from('module_badges')
+      .select('public_id, student_id, earned_at, profiles(username, full_name), course_modules(title, courses(course_code, course_name))')
+      .eq('public_id', req.params.publicId)
+      .maybeSingle()
+    if (error) return next(error)
+    if (!badge) return res.status(404).json({ error: 'Badge not found.' })
+    if (badge.student_id !== req.user.id && !['instructor_admin', 'instructor', 'admin'].includes(req.profile.role)) {
+      return res.status(403).json({ error: 'Forbidden.' })
+    }
+    const pdf = await createCredentialPdf({
+      kind: 'badge',
+      student: badge.profiles,
+      course: `${badge.course_modules.courses.course_code} · ${badge.course_modules.courses.course_name}`,
+      module: badge.course_modules.title,
+      publicId: badge.public_id,
+      issuedAt: badge.earned_at,
+      verificationUrl: `${academyOrigin()}/certificates/${badge.public_id}`,
+    })
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="talkcyber360-badge-${badge.public_id}.pdf"` })
+    return res.send(pdf)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/certificates/:publicId/download', requireAuth, async (req, res, next) => {
+  try {
+    if (!UUID_PATTERN.test(req.params.publicId)) return res.status(404).json({ error: 'Certificate not found.' })
+    const { data: certificate, error } = await req.supabase
+      .from('course_certificates')
+      .select('public_id, student_id, status, reviewed_at, profiles!course_certificates_student_id_fkey(username, full_name), courses(course_code, course_name)')
+      .eq('public_id', req.params.publicId)
+      .maybeSingle()
+    if (error) return next(error)
+    if (!certificate || certificate.status !== 'approved') return res.status(404).json({ error: 'Certificate is not available.' })
+    if (certificate.student_id !== req.user.id && !['instructor_admin', 'instructor', 'admin'].includes(req.profile.role)) {
+      return res.status(403).json({ error: 'Forbidden.' })
+    }
+    const pdf = await createCredentialPdf({
+      kind: 'certificate',
+      student: certificate.profiles,
+      course: `${certificate.courses.course_code} · ${certificate.courses.course_name}`,
+      publicId: certificate.public_id,
+      issuedAt: certificate.reviewed_at,
+      verificationUrl: `${academyOrigin()}/certificates/${certificate.public_id}`,
+    })
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="talkcyber360-certificate-${certificate.public_id}.pdf"` })
+    return res.send(pdf)
   } catch (error) {
     return next(error)
   }

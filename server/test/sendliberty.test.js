@@ -7,6 +7,7 @@ import {
   sendTemplateEmail,
 } from '../lib/sendliberty.js'
 import { sanitizeQuestions } from '../lib/quiz.js'
+import { createCredentialPdf } from '../lib/credentials.js'
 
 const originalFetch = globalThis.fetch
 const originalApiKey = process.env.SL_API_KEY
@@ -25,7 +26,7 @@ function configureEmail() {
   process.env.SL_FROM = 'TalkCyber360 Academy <sender@example.com>'
 }
 
-test('sends a single email with server-only credentials and text fallback', async () => {
+test('sends a single email with server-only credentials, text fallback, and attachments', async () => {
   configureEmail()
   let request
   globalThis.fetch = async (url, options) => {
@@ -38,6 +39,7 @@ test('sends a single email with server-only credentials and text fallback', asyn
     subject: 'Grade published',
     html: '<p>Grade published.</p>',
     text: 'Grade published.',
+    attachments: [{ filename: 'certificate.pdf', content: 'JVBERi0xLjQK', type: 'application/pdf' }],
   })
 
   assert.equal(result.messageId, 'message-id')
@@ -48,6 +50,7 @@ test('sends a single email with server-only credentials and text fallback', asyn
     subject: 'Grade published',
     html: '<p>Grade published.</p>',
     text: 'Grade published.',
+    attachments: [{ filename: 'certificate.pdf', content: 'JVBERi0xLjQK', type: 'application/pdf' }],
     from: 'TalkCyber360 Academy <sender@example.com>',
   })
 })
@@ -124,6 +127,21 @@ test('does not make requests when the server email credentials are missing', asy
     text: 'Hello',
   }), (error) => error.status === 503)
   assert.equal(called, false)
+})
+
+test('generates a downloadable PDF credential', async () => {
+  const pdf = await createCredentialPdf({
+    kind: 'badge',
+    student: { username: 'cyber-learner' },
+    course: 'TC360-101 · Cybersecurity Foundations',
+    module: 'Security fundamentals',
+    publicId: 'public-credential-id',
+    issuedAt: '2026-12-10T12:00:00.000Z',
+    verificationUrl: 'https://academy.example/certificates/public-credential-id',
+  })
+
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+  assert.ok(pdf.length > 1000)
 })
 
 test('quiz delivery hides answer keys', () => {
