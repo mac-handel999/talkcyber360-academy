@@ -37,6 +37,30 @@ values
    'Beginner', 6, '/assets/courses/cyber-pathways.svg')
 on conflict (course_code) do nothing;
 
+with course_pricing_seed(course_code, duration_months, price_usd, certification_exam) as (
+  values
+    ('TC360-201', 3, 60, null),
+    ('TC360-201', 6, 120, null),
+    ('TC360-202', 3, 60, null),
+    ('TC360-202', 6, 120, null),
+    ('TC360-203', 3, 60, null),
+    ('TC360-203', 6, 120, null),
+    ('TC360-204', 3, 60, null),
+    ('TC360-204', 6, 120, null),
+    ('TC360-205', 3, 60, null),
+    ('TC360-205', 6, 120, null),
+    ('TC360-206', 3, 60, null),
+    ('TC360-206', 6, 120, null),
+    ('TC360-207', 3, 60, null),
+    ('TC360-207', 6, 120, null),
+    ('TC360-208', 6, 3000, 'AWS Cloud certification exam')
+)
+insert into public.course_pricing (course_id, duration_months, price_usd, certification_exam)
+select course.id, pricing.duration_months, pricing.price_usd, pricing.certification_exam
+from course_pricing_seed pricing
+join public.courses course on course.course_code = pricing.course_code
+on conflict (course_id, duration_months) do nothing;
+
 with module_seed(course_code, sort_order, title, description) as (
   values
     ('TC360-101', 0, 'Welcome to the Cyber World', 'Identify the people, information, devices, and services cybersecurity helps protect.'),
@@ -422,7 +446,7 @@ with question_seed(course_code, module_order, quiz_title, sort_order, prompt, ch
 
     ('TC360-102', 2, 'Checkpoint: Addressing and Services', 0, 'What is a primary role of an IP address?', 'Help identify an interface and route traffic between networks', 'Name a Wi-Fi password', 'Store a web page', 'Replace a network protocol', 0, 'IP addressing supports identification and routing.'),
     ('TC360-102', 2, 'Checkpoint: Addressing and Services', 1, 'What does DNS help a device do?', 'Find network information associated with a human-friendly name', 'Create a device backup', 'Choose a screen size', 'Encrypt every local file', 0, 'DNS helps resolve names to information used to reach services.'),
-    ('TC360-102', 2, 'Checkpoint: Addressing and Services', 2, 'What can DHCP provide automatically?', 'Network settings such as an IP address', 'A user's course grade', 'A device warranty', 'A web browser bookmark', 0, 'DHCP can supply network configuration to a device.'),
+    ('TC360-102', 2, 'Checkpoint: Addressing and Services', 2, 'What can DHCP provide automatically?', 'Network settings such as an IP address', 'A user''s course grade', 'A device warranty', 'A web browser bookmark', 0, 'DHCP can supply network configuration to a device.'),
     ('TC360-102', 2, 'Checkpoint: Addressing and Services', 3, 'Which statement about a MAC address is accurate?', 'It is used for communication on a local network link', 'It is the same thing as a domain name', 'It always routes across the global internet', 'It is a user password', 0, 'MAC and IP addresses operate at different networking layers and purposes.'),
 
     ('TC360-102', 3, 'Quick Check: Network Troubleshooting', 0, 'What is a good first troubleshooting habit?', 'Write down the exact symptom and when it started', 'Change many settings at once', 'Reset shared equipment without approval', 'Assume the nearest person caused it', 0, 'A clear symptom and timeline help guide safe troubleshooting.'),

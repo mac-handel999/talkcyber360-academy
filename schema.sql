@@ -55,6 +55,16 @@ alter table public.courses
 alter table public.courses
   add column if not exists thumbnail_url text;
 
+create table if not exists public.course_pricing (
+  id uuid default gen_random_uuid() primary key,
+  course_id uuid references public.courses(id) on delete cascade not null,
+  duration_months smallint not null check (duration_months > 0),
+  price_usd numeric not null check (price_usd >= 0),
+  certification_exam text,
+  created_at timestamptz not null default now(),
+  unique (course_id, duration_months)
+);
+
 -- Assignments and submissions are defined before leaderboard functions reference them.
 create table if not exists public.assignments (
   id uuid default gen_random_uuid() primary key,
@@ -877,6 +887,31 @@ create policy "courses_update" on public.courses
 
 drop policy if exists "courses_delete" on public.courses;
 create policy "courses_delete" on public.courses
+  for delete using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+-- Course pricing: authenticated users read; staff manage.
+alter table public.course_pricing enable row level security;
+
+drop policy if exists "course_pricing_select" on public.course_pricing;
+create policy "course_pricing_select" on public.course_pricing
+  for select using (true);
+
+drop policy if exists "course_pricing_insert" on public.course_pricing;
+create policy "course_pricing_insert" on public.course_pricing
+  for insert with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_pricing_update" on public.course_pricing;
+create policy "course_pricing_update" on public.course_pricing
+  for update using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_pricing_delete" on public.course_pricing;
+create policy "course_pricing_delete" on public.course_pricing
   for delete using (
     exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
   );
