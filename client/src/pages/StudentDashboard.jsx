@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
+import { supabase } from '../lib/supabase'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -13,12 +14,37 @@ function formatDate(value) {
   })
 }
 
+function localDateTimeValue(value) {
+  const date = new Date(value)
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+  return date.toISOString().slice(0, 16)
+}
+
+function defaultStudyTimes() {
+  const start = new Date(Date.now() + 60 * 60 * 1000)
+  const end = new Date(start.getTime() + 60 * 60 * 1000)
+  return { starts_at: localDateTimeValue(start), ends_at: localDateTimeValue(end) }
+}
+
 export default function StudentDashboard() {
   const { user, profile } = useAuth()
+  const [courses, setCourses] = useState([])
+  const [modules, setModules] = useState([])
+  const [lessons, setLessons] = useState([])
+  const [quizzes, setQuizzes] = useState([])
   const [assignments, setAssignments] = useState([])
   const [submissions, setSubmissions] = useState([])
+  const [studySchedule, setStudySchedule] = useState([])
+  const [classSessions, setClassSessions] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploadingId, setUploadingId] = useState(null)
+  const [updatingLessonId, setUpdatingLessonId] = useState(null)
+  const [savingSchedule, setSavingSchedule] = useState(false)
+  const [submittingQuizId, setSubmittingQuizId] = useState(null)
+  const [popupQuizId, setPopupQuizId] = useState(null)
+  const [quizAnswers, setQuizAnswers] = useState({})
+  const [quizResults, setQuizResults] = useState({})
+  const [studyDraft, setStudyDraft] = useState({ title: '', notes: '', ...defaultStudyTimes() })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [dragOverId, setDragOverId] = useState(null)
@@ -26,12 +52,24 @@ export default function StudentDashboard() {
   async function loadDashboard() {
     setLoading(true)
     try {
-      const [list, submissionList] = await Promise.all([
+      const [courseList, moduleList, lessonList, quizList, list, submissionList, studyPlan, sessions] = await Promise.all([
+        apiFetch('/courses'),
+        apiFetch('/courses/modules'),
+        apiFetch('/courses/lessons'),
+        apiFetch('/courses/quizzes'),
         apiFetch('/assignments'),
         apiFetch('/submissions'),
+        apiFetch('/academy/schedule/mine'),
+        apiFetch('/academy/schedule/classes'),
       ])
+      setCourses(courseList)
+      setModules(moduleList)
+      setLessons(lessonList)
+      setQuizzes(quizList)
       setAssignments(list)
       setSubmissions(submissionList)
+      setStudySchedule(studyPlan)
+      setClassSessions(sessions)
     } catch (err) {
       setError(err.message || 'Unable to load dashboard')
     } finally {
@@ -42,6 +80,9 @@ export default function StudentDashboard() {
   useEffect(() => {
     if (user) {
       void Promise.resolve().then(loadDashboard)
+      apiFetch('/academy/activity/heartbeat', { method: 'POST' }).catch((activityError) => {
+        console.error('Could not record learning activity.', activityError)
+      })
     }
   }, [user])
 
@@ -78,16 +119,31 @@ export default function StudentDashboard() {
       setError('')
       setSuccess('')
 
-      const formData = new FormData()
-      formData.append('assignment_id', assignmentId)
-      formData.append('file', file)
-
-      await apiFetch('/submissions', {
+      const upload = await apiFetch('/submissions/upload-url', {
         method: 'POST',
-        body: formData,
+        body: JSON.stringify({
+          assignment_id: assignmentId,
+          filename: file.name,
+        }),
+      })
+
+      const { error: uploadError } = await supabase.storage
+        .from('assignments')
+        .uploadToSignedUrl(upload.path, upload.token, file, {
+          contentType: 'application/pdf',
+        })
+      if (uploadError) throw uploadError
+
+      const submission = await apiFetch('/submissions/confirm', {
+        method: 'POST',
+        body: JSON.stringify({
+          assignment_id: assignmentId,
+          file_path: upload.path,
+        }),
       })
 
       setSuccess('Assignment submitted successfully.')
+      if (submission.notification_warning) setError(submission.notification_warning)
       await loadDashboard()
     } catch (err) {
       setError(err.message || 'Upload failed.')
@@ -102,6 +158,93 @@ export default function StudentDashboard() {
       window.open(data.url, '_blank', 'noopener,noreferrer')
     } catch (err) {
       setError(err.message || 'Could not open PDF.')
+    }
+  }
+
+  async function toggleLessonProgress(lesson) {
+    const completed = Boolean(lesson.completed_at)
+    setUpdatingLessonId(lesson.id)
+    setError('')
+    try {
+      const progress = await apiFetch(`/courses/lessons/${lesson.id}/progress`, {
+        method: completed ? 'DELETE' : 'POST',
+      })
+      setLessons((current) => current.map((item) => item.id === lesson.id
+        ? { ...item, completed_at: completed ? null : progress.completed_at }
+        : item))
+      if (!completed) {
+        apiFetch('/academy/activity/heartbeat', { method: 'POST' }).catch((activityError) => {
+          console.error('Could not record lesson activity.', activityError)
+        })
+      }
+    } catch (err) {
+      setError(err.message || 'Could not update lesson progress.')
+    } finally {
+      setUpdatingLessonId(null)
+    }
+  }
+
+  async function createStudyPlan(event) {
+    event.preventDefault()
+    setSavingSchedule(true)
+    setError('')
+    try {
+      const item = await apiFetch('/academy/schedule/mine', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: studyDraft.title,
+          notes: studyDraft.notes,
+          starts_at: new Date(studyDraft.starts_at).toISOString(),
+          ends_at: new Date(studyDraft.ends_at).toISOString(),
+        }),
+      })
+      setStudySchedule((current) => [...current, item].sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at)))
+      setStudyDraft({ title: '', notes: '', ...defaultStudyTimes() })
+    } catch (scheduleError) {
+      setError(scheduleError.message || 'Could not save your private study plan.')
+    } finally {
+      setSavingSchedule(false)
+    }
+  }
+
+  async function deleteStudyPlan(id) {
+    try {
+      await apiFetch(`/academy/schedule/mine/${id}`, { method: 'DELETE' })
+      setStudySchedule((current) => current.filter((item) => item.id !== id))
+    } catch (scheduleError) {
+      setError(scheduleError.message || 'Could not remove your study plan.')
+    }
+  }
+
+  async function submitQuiz(quiz) {
+    const answers = quizAnswers[quiz.id] || {}
+    if (quiz.questions.some((question) => answers[question.id] === undefined)) {
+      setError('Answer every question before submitting the quiz.')
+      return
+    }
+    setSubmittingQuizId(quiz.id)
+    setError('')
+    try {
+      const result = await apiFetch(`/courses/quizzes/${quiz.id}/attempts`, {
+        method: 'POST',
+        body: JSON.stringify({
+          answers: quiz.questions.map((question) => ({
+            question_id: question.id,
+            choice_index: answers[question.id],
+          })),
+        }),
+      })
+      setQuizResults((current) => ({ ...current, [quiz.id]: result }))
+      setQuizzes((current) => current.map((item) => item.id === quiz.id
+        ? { ...item, attempts: [...item.attempts, result] }
+        : item))
+      apiFetch('/academy/activity/heartbeat', { method: 'POST' }).catch((activityError) => {
+        console.error('Could not record quiz activity.', activityError)
+      })
+    } catch (quizError) {
+      setError(quizError.message || 'Could not submit the quiz.')
+    } finally {
+      setSubmittingQuizId(null)
     }
   }
 
@@ -155,6 +298,248 @@ export default function StudentDashboard() {
 
       {error && <div className="notice error">{error}</div>}
       {success && <div className="notice success">{success}</div>}
+
+      <section className="panel" id="class-schedule">
+        <div className="heading-row compact-row">
+          <div>
+            <p className="eyebrow">Live sessions</p>
+            <h2>Class schedule</h2>
+          </div>
+          <span className="self-paced-note">Times shown in your local timezone.</span>
+        </div>
+        {classSessions.length === 0 ? (
+          <p className="empty-state">No live classes have been scheduled yet.</p>
+        ) : (
+          <div className="schedule-list">
+            {classSessions.map((session) => (
+              <article className="schedule-item" key={session.id}>
+                <div>
+                  <h3>{session.title}</h3>
+                  <p>{session.description || 'Live academy session'}</p>
+                  <time dateTime={session.starts_at}>
+                    {new Date(session.starts_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                    {' – '}
+                    {new Date(session.ends_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                  </time>
+                </div>
+                {session.teams_url && (
+                  <a className="secondary-button" href={session.teams_url} target="_blank" rel="noreferrer">
+                    Join in Teams ↗
+                  </a>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="panel">
+        <div className="heading-row compact-row">
+          <div>
+            <p className="eyebrow">Private planner</p>
+            <h2>Plan your study time</h2>
+          </div>
+          <span className="self-paced-note">Only you can see your personal study schedule.</span>
+        </div>
+        <form className="form-grid" onSubmit={createStudyPlan}>
+          <label>
+            Study session
+            <input
+              type="text"
+              maxLength={200}
+              required
+              value={studyDraft.title}
+              onChange={(event) => setStudyDraft({ ...studyDraft, title: event.target.value })}
+              placeholder="Review module 2"
+            />
+          </label>
+          <label>
+            Notes (private)
+            <input
+              type="text"
+              maxLength={2000}
+              value={studyDraft.notes}
+              onChange={(event) => setStudyDraft({ ...studyDraft, notes: event.target.value })}
+              placeholder="Optional reminder to yourself"
+            />
+          </label>
+          <label>
+            Starts
+            <input
+              type="datetime-local"
+              required
+              value={studyDraft.starts_at}
+              onChange={(event) => setStudyDraft({ ...studyDraft, starts_at: event.target.value })}
+            />
+          </label>
+          <label>
+            Ends
+            <input
+              type="datetime-local"
+              required
+              value={studyDraft.ends_at}
+              onChange={(event) => setStudyDraft({ ...studyDraft, ends_at: event.target.value })}
+            />
+          </label>
+          <button type="submit" className="primary-button" disabled={savingSchedule}>
+            {savingSchedule ? 'Saving…' : 'Add to my plan'}
+          </button>
+        </form>
+        <div className="schedule-list personal-schedule-list">
+          {studySchedule.map((item) => (
+            <article className="schedule-item" key={item.id}>
+              <div>
+                <h3>{item.title}</h3>
+                {item.notes && <p>{item.notes}</p>}
+                <time dateTime={item.starts_at}>
+                  {new Date(item.starts_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+              </div>
+              <button type="button" className="ghost-button" onClick={() => deleteStudyPlan(item.id)}>
+                Remove
+              </button>
+            </article>
+          ))}
+          {studySchedule.length === 0 && <p className="empty-state">Add a private study session to plan your week.</p>}
+        </div>
+      </section>
+
+      <section className="panel self-paced-panel">
+        <div className="heading-row compact-row">
+          <div>
+            <p className="eyebrow">Self-paced learning</p>
+            <h2>Learn at your pace</h2>
+          </div>
+          <span className="self-paced-note">Pick up where you left off, anytime.</span>
+        </div>
+        {courses.length === 0 ? (
+          <p className="empty-state">Your learning paths will appear here when courses are published.</p>
+        ) : (
+          <div className="self-paced-courses">
+            {courses.map((course) => {
+              const courseLessons = lessons.filter((lesson) => lesson.course_id === course.id)
+              const courseModules = modules.filter((module) => module.course_id === course.id)
+              const courseQuizzes = quizzes.filter((quiz) =>
+                courseModules.some((module) => module.id === quiz.module_id))
+              const learningModules = [...courseModules]
+              if (!courseModules.length || courseLessons.some((lesson) => !lesson.module_id)) {
+                learningModules.push({ id: null, title: courseModules.length ? 'Additional course topics' : 'Course topics', description: '', sort_order: -1 })
+              }
+              const completedCount = courseLessons.filter((lesson) => lesson.completed_at).length
+              const progressPercent = courseLessons.length
+                ? Math.round((completedCount / courseLessons.length) * 100)
+                : 0
+
+              return (
+                <article className="self-paced-course" key={course.id}>
+                  <div className="self-paced-course-heading">
+                    <div>
+                      <p className="eyebrow">{course.course_code}</p>
+                      <h3>{course.course_name}</h3>
+                    </div>
+                    <span>{completedCount}/{courseLessons.length} complete</span>
+                  </div>
+                  <div
+                    className="course-progress-track"
+                    role="progressbar"
+                    aria-label={`${course.course_name} progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progressPercent}
+                  >
+                    <span style={{ width: `${progressPercent}%` }} />
+                  </div>
+                  {courseLessons.length === 0 && courseQuizzes.length === 0 ? (
+                    <p className="empty-state">Lessons will be added to this course soon.</p>
+                  ) : (
+                    <div className="module-list">
+                      {learningModules.map((module) => {
+                        const moduleLessons = courseLessons.filter((lesson) => lesson.module_id === module.id)
+                        const moduleQuizzes = quizzes.filter((quiz) => quiz.module_id === module.id)
+                        if (!moduleLessons.length && !moduleQuizzes.length && module.id) return null
+
+                        return (
+                          <section className="learning-module" key={module.id || 'legacy'}>
+                            <div className="learning-module-heading">
+                              <div>
+                                {module.id && <span className="eyebrow">Module {String(module.sort_order + 1).padStart(2, '0')}</span>}
+                                <h3>{module.title}</h3>
+                                {module.description && <p>{module.description}</p>}
+                              </div>
+                              <span>{moduleLessons.filter((lesson) => lesson.completed_at).length}/{moduleLessons.length} lessons</span>
+                            </div>
+                            <div className="lesson-list">
+                              {moduleLessons.map((lesson, index) => (
+                                <details className="lesson-card" key={lesson.id}>
+                                  <summary>
+                                    <span className={`lesson-status ${lesson.completed_at ? 'is-complete' : ''}`}>
+                                      {lesson.completed_at ? '✓' : String(index + 1).padStart(2, '0')}
+                                    </span>
+                                    <span className="lesson-title">{lesson.title}</span>
+                                    <span className="lesson-state">{lesson.completed_at ? 'Complete' : 'In your own time'}</span>
+                                  </summary>
+                                  <div className="lesson-content">
+                                    {lesson.image_url && (
+                                      <img className="lesson-image" src={lesson.image_url} alt={lesson.image_alt || lesson.title} />
+                                    )}
+                                    {lesson.content && <p>{lesson.content}</p>}
+                                    {lesson.resource_url && (
+                                      <a href={lesson.resource_url} target="_blank" rel="noreferrer">
+                                        Open learning resource <span aria-hidden="true">↗</span>
+                                      </a>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="secondary-button"
+                                      disabled={updatingLessonId === lesson.id}
+                                      onClick={() => toggleLessonProgress(lesson)}
+                                    >
+                                      {updatingLessonId === lesson.id
+                                        ? 'Saving…'
+                                        : lesson.completed_at
+                                          ? 'Mark as not complete'
+                                          : 'Mark lesson complete'}
+                                    </button>
+                                  </div>
+                                </details>
+                              ))}
+                            </div>
+                            {moduleQuizzes.map((quiz) => (
+                              <QuizDisplay
+                                key={quiz.id}
+                                quiz={quiz}
+                                result={quizResults[quiz.id]}
+                                answers={quizAnswers[quiz.id] || {}}
+                                isSubmitting={submittingQuizId === quiz.id}
+                                isPopupOpen={popupQuizId === quiz.id}
+                                onOpenPopup={() => setPopupQuizId(quiz.id)}
+                                onClosePopup={() => setPopupQuizId(null)}
+                                onAnswer={(questionId, choiceIndex) => setQuizAnswers((current) => ({
+                                  ...current,
+                                  [quiz.id]: { ...(current[quiz.id] || {}), [questionId]: choiceIndex },
+                                }))}
+                                onRetry={() => {
+                                  setQuizResults((current) => {
+                                    const next = { ...current }
+                                    delete next[quiz.id]
+                                    return next
+                                  })
+                                  setQuizAnswers((current) => ({ ...current, [quiz.id]: {} }))
+                                }}
+                                onSubmit={() => submitQuiz(quiz)}
+                              />
+                            ))}
+                          </section>
+                        )
+                      })}
+                    </div>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </section>
 
       <section className="panel">
         <h2>Assignments</h2>
@@ -250,5 +635,111 @@ export default function StudentDashboard() {
         </div>
       </section>
     </div>
+  )
+}
+
+function QuizDisplay({
+  quiz,
+  result,
+  answers,
+  isSubmitting,
+  isPopupOpen,
+  onOpenPopup,
+  onClosePopup,
+  onAnswer,
+  onRetry,
+  onSubmit,
+}) {
+  const attemptsUsed = quiz.attempts.length
+  const quizContent = result ? (
+    <div className="quiz-result" role="status">
+      <strong>Score: {result.score}/{result.total_questions}</strong>
+      {result.answers.map((answer) => (
+        <p key={answer.question_id} className={answer.correct ? 'answer-correct' : 'answer-incorrect'}>
+          {answer.correct ? 'Correct.' : 'Review this one.'} {answer.explanation || ''}
+        </p>
+      ))}
+      {attemptsUsed < quiz.max_attempts && (
+        <button type="button" className="secondary-button" onClick={onRetry}>
+          Try again ({quiz.max_attempts - attemptsUsed} attempts left)
+        </button>
+      )}
+    </div>
+  ) : attemptsUsed >= quiz.max_attempts ? (
+    <p className="empty-state">
+      You’ve used all attempts. Latest score: {quiz.attempts.at(-1)?.score}/{quiz.attempts.at(-1)?.total_questions}.
+    </p>
+  ) : (
+    <form className="quiz-form" onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
+      {quiz.questions.map((question, questionIndex) => (
+        <fieldset className="quiz-question" key={question.id}>
+          <legend>{questionIndex + 1}. {question.prompt}</legend>
+          {question.choices.map((choice, choiceIndex) => (
+            <label key={`${question.id}-${choiceIndex}`}>
+              <input
+                type="radio"
+                name={`${quiz.id}-${question.id}`}
+                checked={answers[question.id] === choiceIndex}
+                onChange={() => onAnswer(question.id, choiceIndex)}
+              />
+              {choice}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <button type="submit" className="primary-button" disabled={isSubmitting}>
+        {isSubmitting ? 'Submitting…' : 'Submit quiz'}
+      </button>
+    </form>
+  )
+
+  const quizPanel = (
+    <section className="quiz-card">
+      <div className="quiz-heading">
+        <div>
+          <span className="eyebrow">{quiz.is_pop_quiz ? 'Pop-up knowledge check' : 'Module quiz'}</span>
+          <h4>{quiz.title}</h4>
+          {quiz.description && <p>{quiz.description}</p>}
+        </div>
+        <span>{attemptsUsed}/{quiz.max_attempts} attempts</span>
+      </div>
+      {quizContent}
+    </section>
+  )
+
+  if (!quiz.is_pop_quiz) return quizPanel
+
+  return (
+    <>
+      <section className="quiz-card popup-quiz-launch">
+        <div className="quiz-heading">
+          <div>
+            <span className="eyebrow">Quick challenge</span>
+            <h4>{quiz.title}</h4>
+          </div>
+          <span>{attemptsUsed}/{quiz.max_attempts} attempts</span>
+        </div>
+        <button type="button" className="primary-button" onClick={onOpenPopup}>
+          Open pop-up quiz
+        </button>
+      </section>
+      {isPopupOpen && (
+        <div className="modal-overlay quiz-modal-overlay" onClick={onClosePopup}>
+          <section
+            className="modal-panel quiz-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={quiz.title}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="heading-row compact-row">
+              <h3>{quiz.title}</h3>
+              <button type="button" className="ghost-button" onClick={onClosePopup}>Close</button>
+            </div>
+            {quizContent}
+          </section>
+        </div>
+      )}
+    </>
   )
 }

@@ -1,8 +1,9 @@
 import { supabase } from './supabase'
 
-// API base — points at the Express backend.
-// Override with VITE_API_URL in client/.env (defaults to http://localhost:3000).
-export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+// Use the local Express server during development and same-origin Vercel functions in production.
+export const API_BASE = import.meta.env.VITE_API_URL || (
+  import.meta.env.DEV ? 'http://localhost:3000' : '/api'
+)
 
 // Thin wrapper around fetch that attaches the current Supabase access token.
 export async function apiFetch(path, options = {}) {
@@ -19,7 +20,8 @@ export async function apiFetch(path, options = {}) {
     headers.set('Authorization', `Bearer ${session.access_token}`)
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const apiPath = path.startsWith('/') ? path.slice(1) : path
+  const res = await fetch(`${API_BASE.replace(/\/+$/, '')}/${apiPath}`, {
     ...options,
     headers,
   })
@@ -28,5 +30,6 @@ export async function apiFetch(path, options = {}) {
     const body = await res.json().catch(() => ({}))
     throw new Error(body.error || `Request failed: ${res.status}`)
   }
+  if (res.status === 204) return null
   return res.json()
 }

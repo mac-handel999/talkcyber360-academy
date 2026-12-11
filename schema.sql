@@ -23,12 +23,12 @@ create unique index if not exists profiles_student_reg_no_unique
   on public.profiles(student_reg_no) where student_reg_no is not null;
 
 -- Migrate the earlier split staff roles to the unified instructor_admin role.
+alter table public.profiles
+  drop constraint if exists profiles_role_check;
 update public.profiles
 set role = 'instructor_admin'
 where role in ('instructor', 'admin');
 
-alter table public.profiles
-  drop constraint if exists profiles_role_check;
 alter table public.profiles
   add constraint profiles_role_check
   check (role in ('student', 'instructor_admin'));
@@ -42,7 +42,7 @@ create table if not exists public.courses (
   created_at timestamptz not null default now()
 );
 
--- assignments created by instructors
+-- Assignments and submissions are defined before leaderboard functions reference them.
 create table if not exists public.assignments (
   id uuid default gen_random_uuid() primary key,
   course_id uuid references public.courses(id) on delete cascade,
@@ -53,7 +53,6 @@ create table if not exists public.assignments (
   created_at timestamptz not null default now()
 );
 
--- submissions: one per student per assignment
 create table if not exists public.submissions (
   id uuid default gen_random_uuid() primary key,
   assignment_id uuid references public.assignments(id) on delete cascade not null,
@@ -68,24 +67,396 @@ create table if not exists public.submissions (
   unique (assignment_id, student_id)
 );
 
--- Bring existing installations up to date with the current app model.
 alter table public.assignments
   add column if not exists due_date date;
 alter table public.assignments
   add column if not exists course_id uuid references public.courses(id) on delete cascade;
-
 alter table public.submissions
   add column if not exists graded_by uuid references public.profiles(id) on delete set null;
-
 alter table public.submissions
   alter column grade type numeric(5,2)
   using nullif(btrim(grade::text), '')::numeric;
-
 alter table public.submissions
   drop constraint if exists submissions_grade_range;
 alter table public.submissions
   add constraint submissions_grade_range
   check (grade is null or (grade >= 0 and grade <= 100));
+
+-- Course lessons are self-paced; students track their own completion.
+create table if not exists public.course_lessons (
+  id uuid default gen_random_uuid() primary key,
+  course_id uuid references public.courses(id) on delete cascade not null,
+  title text not null,
+  content text not null default '',
+  resource_url text,
+  sort_order integer not null default 0 check (sort_order >= 0),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists course_lessons_course_order_idx
+  on public.course_lessons(course_id, sort_order, created_at);
+
+create table if not exists public.course_modules (
+  id uuid default gen_random_uuid() primary key,
+  course_id uuid references public.courses(id) on delete cascade not null,
+  title text not null,
+  description text,
+  sort_order integer not null default 0 check (sort_order >= 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists course_modules_course_order_idx
+  on public.course_modules(course_id, sort_order, created_at);
+
+alter table public.course_lessons
+  add column if not exists module_id uuid references public.course_modules(id) on delete set null;
+alter table public.course_lessons
+  add column if not exists image_path text;
+alter table public.course_lessons
+  add column if not exists image_alt text;
+
+create table if not exists public.course_lesson_progress (
+  lesson_id uuid references public.course_lessons(id) on delete cascade not null,
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  completed_at timestamptz not null default now(),
+  primary key (lesson_id, student_id)
+);
+
+create table if not exists public.course_quizzes (
+  id uuid default gen_random_uuid() primary key,
+  module_id uuid references public.course_modules(id) on delete cascade not null,
+  title text not null,
+  description text,
+  is_pop_quiz boolean not null default false,
+  max_attempts smallint not null default 3 check (max_attempts between 1 and 10),
+  created_at timestamptz not null default now()
+);
+alter table public.course_quizzes
+  add column if not exists is_pop_quiz boolean not null default false;
+
+create table if not exists public.course_quiz_questions (
+  id uuid default gen_random_uuid() primary key,
+  quiz_id uuid references public.course_quizzes(id) on delete cascade not null,
+  prompt text not null,
+  choices jsonb not null check (jsonb_typeof(choices) = 'array' and jsonb_array_length(choices) between 2 and 6),
+  correct_index smallint not null check (
+    correct_index >= 0 and correct_index < jsonb_array_length(choices)
+  ),
+  explanation text,
+  sort_order integer not null default 0 check (sort_order >= 0)
+);
+
+create index if not exists course_quiz_questions_order_idx
+  on public.course_quiz_questions(quiz_id, sort_order);
+
+create table if not exists public.course_quiz_attempts (
+  id uuid default gen_random_uuid() primary key,
+  quiz_id uuid references public.course_quizzes(id) on delete cascade not null,
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  score integer not null check (score >= 0),
+  total_questions integer not null check (total_questions > 0),
+  answers jsonb not null default '[]'::jsonb,
+  submitted_at timestamptz not null default now()
+);
+
+create or replace function public.submit_course_quiz_attempt(
+  p_quiz_id uuid,
+  p_student_id uuid,
+  p_answers jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  quiz_row public.course_quizzes%rowtype;
+  question_row record;
+  question_total integer;
+  attempt_total integer;
+  choice_index integer;
+  correct_total integer := 0;
+  result_answers jsonb := '[]'::jsonb;
+  saved_attempt public.course_quiz_attempts%rowtype;
+begin
+  select * into quiz_row
+  from public.course_quizzes
+  where id = p_quiz_id
+  for update;
+
+  if not found then
+    raise exception 'QUIZ_NOT_FOUND';
+  end if;
+  if jsonb_typeof(p_answers) <> 'array' then
+    raise exception 'INVALID_QUIZ_ANSWERS';
+  end if;
+
+  select count(*) into question_total
+  from public.course_quiz_questions
+  where quiz_id = p_quiz_id;
+
+  if question_total = 0
+    or jsonb_array_length(p_answers) <> question_total
+    or (
+      select count(distinct answer->>'question_id')
+      from jsonb_array_elements(p_answers) as submitted_answers(answer)
+    ) <> question_total
+    or exists (
+      select 1
+      from jsonb_array_elements(p_answers) as submitted_answers(answer)
+      where coalesce(answer->>'choice_index', '') !~ '^[0-5]$'
+    )
+    or exists (
+      select 1
+      from jsonb_array_elements(p_answers) as submitted_answers(answer)
+      where not exists (
+        select 1
+        from public.course_quiz_questions question
+        where question.id::text = answer->>'question_id'
+          and question.quiz_id = p_quiz_id
+      )
+    )
+  then
+    raise exception 'INVALID_QUIZ_ANSWERS';
+  end if;
+
+  select count(*) into attempt_total
+  from public.course_quiz_attempts
+  where quiz_id = p_quiz_id and student_id = p_student_id;
+  if attempt_total >= quiz_row.max_attempts then
+    raise exception 'QUIZ_ATTEMPTS_EXHAUSTED';
+  end if;
+
+  for question_row in
+    select id, choices, correct_index, explanation
+    from public.course_quiz_questions
+    where quiz_id = p_quiz_id
+    order by sort_order, id
+  loop
+    select (answer->>'choice_index')::integer into choice_index
+    from jsonb_array_elements(p_answers) as submitted_answers(answer)
+    where answer->>'question_id' = question_row.id::text;
+
+    if choice_index is null
+      or choice_index < 0
+      or choice_index >= jsonb_array_length(question_row.choices)
+    then
+      raise exception 'INVALID_QUIZ_ANSWERS';
+    end if;
+
+    if choice_index = question_row.correct_index then
+      correct_total := correct_total + 1;
+    end if;
+
+    result_answers := result_answers || jsonb_build_array(jsonb_build_object(
+      'question_id', question_row.id,
+      'choice_index', choice_index,
+      'correct', choice_index = question_row.correct_index,
+      'correct_index', question_row.correct_index,
+      'explanation', question_row.explanation
+    ));
+  end loop;
+
+  insert into public.course_quiz_attempts (
+    quiz_id, student_id, score, total_questions, answers
+  ) values (
+    p_quiz_id, p_student_id, correct_total, question_total, result_answers
+  )
+  returning * into saved_attempt;
+
+  return to_jsonb(saved_attempt);
+end;
+$$;
+
+revoke all on function public.submit_course_quiz_attempt(uuid, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.submit_course_quiz_attempt(uuid, uuid, jsonb) to service_role;
+
+create index if not exists course_quiz_attempts_student_quiz_idx
+  on public.course_quiz_attempts(student_id, quiz_id, submitted_at desc);
+
+create table if not exists public.personal_study_schedule (
+  id uuid default gen_random_uuid() primary key,
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  title text not null,
+  notes text,
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+
+create index if not exists personal_study_schedule_student_start_idx
+  on public.personal_study_schedule(student_id, starts_at);
+
+create table if not exists public.class_sessions (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  description text,
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  teams_url text,
+  created_by uuid references public.profiles(id) on delete set null,
+  reminder_sent_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+
+create index if not exists class_sessions_start_idx on public.class_sessions(starts_at);
+
+create table if not exists public.academy_announcements (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  body text not null,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.notifications (
+  id uuid default gen_random_uuid() primary key,
+  profile_id uuid references public.profiles(id) on delete cascade not null,
+  class_session_id uuid references public.class_sessions(id) on delete cascade,
+  announcement_id uuid references public.academy_announcements(id) on delete cascade,
+  title text not null,
+  body text not null,
+  link text,
+  read_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (profile_id, class_session_id),
+  unique (profile_id, announcement_id)
+);
+
+create index if not exists notifications_profile_created_idx
+  on public.notifications(profile_id, created_at desc);
+
+create table if not exists public.student_activity (
+  student_id uuid references public.profiles(id) on delete cascade not null,
+  activity_date date not null default current_date,
+  primary key (student_id, activity_date)
+);
+
+create index if not exists student_activity_date_idx on public.student_activity(activity_date);
+
+create or replace function public.track_student_learning_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.student_activity (student_id, activity_date)
+  values (new.student_id, current_date)
+  on conflict (student_id, activity_date) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists track_lesson_completion_activity on public.course_lesson_progress;
+create trigger track_lesson_completion_activity
+  after insert on public.course_lesson_progress
+  for each row execute procedure public.track_student_learning_activity();
+
+drop trigger if exists track_quiz_attempt_activity on public.course_quiz_attempts;
+create trigger track_quiz_attempt_activity
+  after insert on public.course_quiz_attempts
+  for each row execute procedure public.track_student_learning_activity();
+
+create or replace function public.get_academy_leaderboard()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with students as (
+    select id, username
+    from public.profiles
+    where role = 'student' and username is not null
+  ),
+  active_scores as (
+    select s.id, s.username, count(a.activity_date)::integer as value
+    from students s
+    left join public.student_activity a
+      on a.student_id = s.id and a.activity_date >= current_date - 29
+    group by s.id, s.username
+  ),
+  on_time_scores as (
+    select s.id, s.username, count(assignment.id)::integer as value
+    from students s
+    left join public.submissions sub on sub.student_id = s.id
+    left join public.assignments assignment on assignment.id = sub.assignment_id
+      and assignment.due_date is not null
+      and sub.submitted_at < (assignment.due_date + 1)::timestamptz
+    group by s.id, s.username
+  ),
+  activity_ranked as (
+    select student_id, activity_date,
+      row_number() over (partition by student_id order by activity_date desc) as day_rank
+    from public.student_activity
+    where activity_date >= current_date - 364 and activity_date <= current_date
+  ),
+  latest_activity as (
+    select student_id, max(activity_date) as latest_date
+    from public.student_activity
+    where activity_date >= current_date - 1 and activity_date <= current_date
+    group by student_id
+  ),
+  streak_scores as (
+    select s.id, s.username, count(r.activity_date)::integer as value
+    from students s
+    left join latest_activity latest on latest.student_id = s.id
+    left join activity_ranked r on r.student_id = s.id
+      and latest.latest_date is not null
+      and r.activity_date = latest.latest_date - (r.day_rank::integer - 1)
+    group by s.id, s.username
+  ),
+  module_totals as (
+    select module.id, count(lesson.id)::integer as total_lessons
+    from public.course_modules module
+    join public.course_lessons lesson on lesson.module_id = module.id
+    group by module.id
+  ),
+  module_completion as (
+    select progress.student_id, lesson.module_id, count(*)::integer as completed_lessons
+    from public.course_lesson_progress progress
+    join public.course_lessons lesson on lesson.id = progress.lesson_id
+    group by progress.student_id, lesson.module_id
+  ),
+  learning_scores as (
+    select s.id, s.username, count(module_totals.id)::integer as value
+    from students s
+    left join module_completion completion on completion.student_id = s.id
+    left join module_totals on module_totals.id = completion.module_id
+      and module_totals.total_lessons = completion.completed_lessons
+    group by s.id, s.username
+  )
+  select jsonb_build_object(
+    'active', coalesce((
+      select jsonb_agg(jsonb_build_object('username', ranked.username, 'value', ranked.value)
+        order by ranked.value desc, ranked.username)
+      from (select username, value from active_scores where value > 0 order by value desc, username limit 10) ranked
+    ), '[]'::jsonb),
+    'on_time', coalesce((
+      select jsonb_agg(jsonb_build_object('username', ranked.username, 'value', ranked.value)
+        order by ranked.value desc, ranked.username)
+      from (select username, value from on_time_scores where value > 0 order by value desc, username limit 10) ranked
+    ), '[]'::jsonb),
+    'streaks', coalesce((
+      select jsonb_agg(jsonb_build_object('username', ranked.username, 'value', ranked.value)
+        order by ranked.value desc, ranked.username)
+      from (select username, value from streak_scores where value > 0 order by value desc, username limit 10) ranked
+    ), '[]'::jsonb),
+    'modules', coalesce((
+      select jsonb_agg(jsonb_build_object('username', ranked.username, 'value', ranked.value)
+        order by ranked.value desc, ranked.username)
+      from (select username, value from learning_scores where value > 0 order by value desc, username limit 10) ranked
+    ), '[]'::jsonb)
+  );
+$$;
+
+revoke all on function public.get_academy_leaderboard() from public, anon;
+grant execute on function public.get_academy_leaderboard() to authenticated;
+revoke all on function public.track_student_learning_activity() from public, anon, authenticated;
 
 -- auto-create profile on signup
 create or replace function public.handle_new_user()
@@ -113,16 +484,24 @@ create trigger on_auth_user_created
 -- Row Level Security
 alter table public.profiles enable row level security;
 alter table public.courses enable row level security;
+alter table public.course_modules enable row level security;
+alter table public.course_lessons enable row level security;
+alter table public.course_lesson_progress enable row level security;
+alter table public.course_quizzes enable row level security;
+alter table public.course_quiz_questions enable row level security;
+alter table public.course_quiz_attempts enable row level security;
+alter table public.personal_study_schedule enable row level security;
+alter table public.class_sessions enable row level security;
+alter table public.academy_announcements enable row level security;
+alter table public.notifications enable row level security;
+alter table public.student_activity enable row level security;
 alter table public.assignments enable row level security;
 alter table public.submissions enable row level security;
 
 -- profiles: users can read their own, instructors/admins can read all
 drop policy if exists "profiles_select" on public.profiles;
 create policy "profiles_select" on public.profiles
-  for select using (
-    auth.uid() = id
-    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+  for select using (auth.uid() = id);
 
 drop policy if exists "profiles_update" on public.profiles;
 -- Role changes are performed by a trusted administrator, not through the client.
@@ -148,6 +527,183 @@ drop policy if exists "courses_delete" on public.courses;
 create policy "courses_delete" on public.courses
   for delete using (
     exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_modules_select" on public.course_modules;
+create policy "course_modules_select" on public.course_modules
+  for select using (auth.uid() is not null);
+
+drop policy if exists "course_modules_insert" on public.course_modules;
+create policy "course_modules_insert" on public.course_modules
+  for insert with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_modules_update" on public.course_modules;
+create policy "course_modules_update" on public.course_modules
+  for update using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  )
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_modules_delete" on public.course_modules;
+create policy "course_modules_delete" on public.course_modules
+  for delete using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_lessons_select" on public.course_lessons;
+create policy "course_lessons_select" on public.course_lessons
+  for select using (auth.uid() is not null);
+
+drop policy if exists "course_quizzes_select" on public.course_quizzes;
+create policy "course_quizzes_select" on public.course_quizzes
+  for select using (auth.uid() is not null);
+
+drop policy if exists "course_quizzes_insert" on public.course_quizzes;
+create policy "course_quizzes_insert" on public.course_quizzes
+  for insert with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_quizzes_update" on public.course_quizzes;
+create policy "course_quizzes_update" on public.course_quizzes
+  for update using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  )
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_quizzes_delete" on public.course_quizzes;
+create policy "course_quizzes_delete" on public.course_quizzes
+  for delete using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+-- Correct answers remain private to server-side grading.
+drop policy if exists "course_quiz_questions_select" on public.course_quiz_questions;
+drop policy if exists "course_quiz_questions_insert" on public.course_quiz_questions;
+drop policy if exists "course_quiz_questions_update" on public.course_quiz_questions;
+drop policy if exists "course_quiz_questions_delete" on public.course_quiz_questions;
+
+drop policy if exists "course_quiz_attempts_select" on public.course_quiz_attempts;
+create policy "course_quiz_attempts_select" on public.course_quiz_attempts
+  for select using (
+    auth.uid() = student_id
+    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+drop policy if exists "course_quiz_attempts_insert" on public.course_quiz_attempts;
+drop policy if exists "course_quiz_attempts_update" on public.course_quiz_attempts;
+drop policy if exists "course_quiz_attempts_delete" on public.course_quiz_attempts;
+
+drop policy if exists "personal_study_schedule_select" on public.personal_study_schedule;
+create policy "personal_study_schedule_select" on public.personal_study_schedule
+  for select using (auth.uid() = student_id);
+drop policy if exists "personal_study_schedule_insert" on public.personal_study_schedule;
+create policy "personal_study_schedule_insert" on public.personal_study_schedule
+  for insert with check (
+    auth.uid() = student_id
+    and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'student')
+  );
+drop policy if exists "personal_study_schedule_update" on public.personal_study_schedule;
+create policy "personal_study_schedule_update" on public.personal_study_schedule
+  for update using (auth.uid() = student_id) with check (auth.uid() = student_id);
+drop policy if exists "personal_study_schedule_delete" on public.personal_study_schedule;
+create policy "personal_study_schedule_delete" on public.personal_study_schedule
+  for delete using (auth.uid() = student_id);
+
+drop policy if exists "class_sessions_select" on public.class_sessions;
+create policy "class_sessions_select" on public.class_sessions
+  for select using (auth.uid() is not null);
+drop policy if exists "class_sessions_insert" on public.class_sessions;
+create policy "class_sessions_insert" on public.class_sessions
+  for insert with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+drop policy if exists "class_sessions_update" on public.class_sessions;
+create policy "class_sessions_update" on public.class_sessions
+  for update using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  )
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+drop policy if exists "class_sessions_delete" on public.class_sessions;
+create policy "class_sessions_delete" on public.class_sessions
+  for delete using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "academy_announcements_select" on public.academy_announcements;
+create policy "academy_announcements_select" on public.academy_announcements
+  for select using (auth.uid() is not null);
+drop policy if exists "academy_announcements_insert" on public.academy_announcements;
+create policy "academy_announcements_insert" on public.academy_announcements
+  for insert with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+drop policy if exists "academy_announcements_update" on public.academy_announcements;
+drop policy if exists "academy_announcements_delete" on public.academy_announcements;
+
+drop policy if exists "notifications_select" on public.notifications;
+create policy "notifications_select" on public.notifications
+  for select using (auth.uid() = profile_id);
+drop policy if exists "notifications_update" on public.notifications;
+create policy "notifications_update" on public.notifications
+  for update using (auth.uid() = profile_id) with check (auth.uid() = profile_id);
+drop policy if exists "notifications_insert" on public.notifications;
+drop policy if exists "notifications_delete" on public.notifications;
+
+drop policy if exists "student_activity_select" on public.student_activity;
+drop policy if exists "student_activity_insert" on public.student_activity;
+drop policy if exists "student_activity_update" on public.student_activity;
+drop policy if exists "student_activity_delete" on public.student_activity;
+
+drop policy if exists "course_lessons_insert" on public.course_lessons;
+create policy "course_lessons_insert" on public.course_lessons
+  for insert with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_lessons_update" on public.course_lessons;
+create policy "course_lessons_update" on public.course_lessons
+  for update using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  )
+  with check (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_lessons_delete" on public.course_lessons;
+create policy "course_lessons_delete" on public.course_lessons
+  for delete using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_lesson_progress_select" on public.course_lesson_progress;
+create policy "course_lesson_progress_select" on public.course_lesson_progress
+  for select using (
+    auth.uid() = student_id
+    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+  );
+
+drop policy if exists "course_lesson_progress_insert" on public.course_lesson_progress;
+create policy "course_lesson_progress_insert" on public.course_lesson_progress
+  for insert with check (
+    auth.uid() = student_id
+    and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'student')
+  );
+
+drop policy if exists "course_lesson_progress_update" on public.course_lesson_progress;
+
+drop policy if exists "course_lesson_progress_delete" on public.course_lesson_progress;
+create policy "course_lesson_progress_delete" on public.course_lesson_progress
+  for delete using (
+    auth.uid() = student_id
+    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
   );
 
 -- assignments: instructors/admins can insert; everyone can read
@@ -193,6 +749,13 @@ on conflict (id) do update
   set public = false,
       file_size_limit = 10485760,
       allowed_mime_types = array['application/pdf'];
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('course-media', 'course-media', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = 5242880,
+      allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
 
 -- Uploads and downloads go through the backend, which uses the service-role key.
 drop policy if exists "assignments_upload" on storage.objects;

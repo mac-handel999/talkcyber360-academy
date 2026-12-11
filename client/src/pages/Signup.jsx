@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import AuthLayout from '../components/AuthLayout'
 
 export default function Signup() {
   const [fullName, setFullName] = useState('')
@@ -58,82 +59,110 @@ export default function Signup() {
 
   if (needsConfirmation) {
     return (
-      <div className="container auth">
-        <h1>Check your email</h1>
-        <p className="muted">
-          We sent a confirmation link to <strong>{email}</strong>. Click it to
-          activate your account, then sign in.
-        </p>
-        <p className="muted">
-          <Link to="/login">Back to sign in</Link>
-        </p>
-      </div>
+      <AuthLayout variant="signup">
+        <div className="auth-heading">
+          <p className="auth-kicker"><span /> ONE LAST STEP</p>
+          <h1>Check your email</h1>
+          <p>We sent a confirmation link to <strong>{email}</strong>. Confirm your email to activate your account.</p>
+        </div>
+        <Link className="auth-submit auth-submit-link" to="/login">
+          Back to sign in <span aria-hidden="true">→</span>
+        </Link>
+      </AuthLayout>
     )
   }
 
   return (
-    <div className="container auth">
-      <h1>Create your account</h1>
-      <p className="muted">A profile with the student role is created automatically.</p>
-      <form onSubmit={handleSubmit} className="card">
-        <label htmlFor="fullName">Full name</label>
-        <input
-          id="fullName"
-          type="text"
-          required
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-        />
-        <label htmlFor="username">Username</label>
-        <input
-          id="username"
-          type="text"
-          required
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-        />
-        <label htmlFor="studentRegNo">Student registration number</label>
-        <input
-          id="studentRegNo"
-          type="text"
-          required
-          value={studentRegNo}
-          onChange={(e) => setStudentRegNo(e.target.value)}
-        />
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <label htmlFor="confirm">Confirm password</label>
-        <input
-          id="confirm"
-          type="password"
-          required
-          minLength={8}
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-        />
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={loading}>
-          {loading ? 'Creating account...' : 'Sign up'}
+    <AuthLayout variant="signup">
+      <div className="auth-heading">
+        <p className="auth-kicker"><span /> ENROLLMENT</p>
+        <h1>Create your account</h1>
+        <p>Join the academy and start building practical cybersecurity skills.</p>
+      </div>
+      <form onSubmit={handleSubmit} className="auth-form signup-form">
+        <label className="auth-field" htmlFor="fullName">
+          Full name
+          <input
+            id="fullName"
+            type="text"
+            autoComplete="name"
+            placeholder="Your full name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+        </label>
+        <label className="auth-field" htmlFor="username">
+          Username
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            placeholder="Choose a username"
+            required
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </label>
+        <label className="auth-field" htmlFor="studentRegNo">
+          Student registration number
+          <input
+            id="studentRegNo"
+            type="text"
+            placeholder="Your enrollment ID"
+            required
+            value={studentRegNo}
+            onChange={(e) => setStudentRegNo(e.target.value)}
+          />
+        </label>
+        <label className="auth-field" htmlFor="email">
+          Email address
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label className="auth-field" htmlFor="password">
+          Password
+          <input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <label className="auth-field" htmlFor="confirm">
+          Confirm password
+          <input
+            id="confirm"
+            type="password"
+            autoComplete="new-password"
+            placeholder="Enter password again"
+            required
+            minLength={8}
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </label>
+        {error && <p className="auth-error signup-error" role="alert">{error}</p>}
+        <button type="submit" className="auth-submit signup-submit" disabled={loading}>
+          {loading ? 'Creating account...' : 'Create student account'}
+          <span aria-hidden="true">→</span>
         </button>
       </form>
-      <p className="muted">
-        Already have an account? <Link to="/login">Sign in</Link>
+      <p className="auth-switch">
+        Already enrolled? <Link to="/login">Sign in to your account</Link>
       </p>
-    </div>
+      <p className="auth-security-note"><span>◈</span> Your account is protected with secure authentication.</p>
+    </AuthLayout>
   )
 }

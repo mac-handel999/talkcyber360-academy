@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { API_BASE } from '../lib/api'
 
 const AuthContext = createContext(null)
 
@@ -50,19 +51,19 @@ export function AuthProvider({ children }) {
   }, [])
 
   async function signUp(email, password, fullName, username, studentRegNo) {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: fullName,
-          username,
-          student_reg_no: studentRegNo,
-        },
-        emailRedirectTo: `${window.location.origin}/login`,
-      },
+    const response = await fetch(`${API_BASE}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        password,
+        full_name: fullName,
+        username,
+        student_reg_no: studentRegNo,
+      }),
     })
-    if (error) throw error
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data.error || 'Sign up failed.')
     return data
   }
 

@@ -1,41 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { Router } from 'express'
-import multer from 'multer'
 import { requireAuth, requireRole, requireStaff } from '../middleware/auth.js'
+import { sendEmail } from '../lib/sendliberty.js'
 
 const router = Router()
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PDF_SIGNATURE = Buffer.from('%PDF-')
 const MAX_FEEDBACK_LENGTH = 5000
-
-const receivePdf = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE, files: 1, fields: 1, parts: 2 },
-  fileFilter(req, file, callback) {
-    const filename = file.originalname.replace(/\\/g, '/')
-    if (
-      file.mimetype !== 'application/pdf' ||
-      path.extname(filename).toLowerCase() !== '.pdf'
-    ) {
-      const error = new Error('Only PDF files are allowed.')
-      error.status = 400
-      return callback(error)
-    }
-    callback(null, true)
-  },
-}).single('file')
-
-function handlePdfUpload(req, res, next) {
-  receivePdf(req, res, (error) => {
-    if (!error) return next()
-    if (error.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ error: 'PDF files must be 10 MB or smaller.' })
-    }
-    return res.status(error.status || 400).json({ error: error.message || 'Invalid PDF upload.' })
-  })
-}
 
 function isUuid(value) {
   return typeof value === 'string' && UUID_PATTERN.test(value)
@@ -94,22 +67,13 @@ router.get('/', requireAuth, async (req, res, next) => {
   }
 })
 
-// POST /submissions (student only; receives and stores the PDF on the server)
-router.post('/', requireAuth, requireRole('student'), handlePdfUpload, async (req, res, next) => {
-  let uploadedPath
-
+// Create a short-lived direct-to-Supabase upload URL, avoiding Vercel's request-size cap.
+router.post('/upload-url', requireAuth, requireRole('student'), async (req, res, next) => {
   try {
-    const { assignment_id: assignmentId } = req.body
-    const file = req.file
-
-    if (!isUuid(assignmentId)) {
-      return res.status(400).json({ error: 'A valid assignment_id is required.' })
-    }
-    if (!file || file.size === 0) {
-      return res.status(400).json({ error: 'Choose a non-empty PDF file to submit.' })
-    }
-    if (!file.buffer.subarray(0, 1024).includes(PDF_SIGNATURE)) {
-      return res.status(400).json({ error: 'The uploaded file does not appear to be a valid PDF.' })
+    const { assignment_id: assignmentId, filename } = req.body || {}
+    if (!isUuid(assignmentId)) return res.status(400).json({ error: 'A valid assignment_id is required.' })
+    if (typeof filename !== 'string' || path.extname(filename.replace(/\\/g, '/')).toLowerCase() !== '.pdf') {
+      return res.status(400).json({ error: 'Only PDF files are allowed.' })
     }
 
     const { data: assignment, error: assignmentError } = await req.supabase
@@ -133,23 +97,78 @@ router.post('/', requireAuth, requireRole('student'), handlePdfUpload, async (re
       return res.status(409).json({ error: 'A submission already exists for this assignment.' })
     }
 
-    const filename = safeFilename(file.originalname)
-    uploadedPath = `${req.user.id}/${assignmentId}/${Date.now()}-${randomUUID()}-${filename}`
-
-    const { error: uploadError } = await req.supabase.storage
+    const filePath = `${req.user.id}/${assignmentId}/${Date.now()}-${randomUUID()}-${safeFilename(filename)}`
+    const { data, error: uploadUrlError } = await req.supabase.storage
       .from('assignments')
-      .upload(uploadedPath, file.buffer, {
-        cacheControl: '3600',
-        contentType: 'application/pdf',
-        upsert: false,
-      })
+      .createSignedUploadUrl(filePath, { upsert: false })
+    if (uploadUrlError) return next(uploadUrlError)
+    return res.status(201).json({ path: data.path, token: data.token })
+  } catch (error) {
+    return next(error)
+  }
+})
 
-    if (uploadError) {
+// Validate a direct upload and record its metadata after the storage transfer completes.
+router.post('/confirm', requireAuth, requireRole('student'), async (req, res, next) => {
+  let uploadedPath
+
+  try {
+    const { assignment_id: assignmentId, file_path: filePath } = req.body || {}
+    if (!isUuid(assignmentId)) return res.status(400).json({ error: 'A valid assignment_id is required.' })
+    if (typeof filePath !== 'string') return res.status(400).json({ error: 'A valid file_path is required.' })
+    const [ownerId, pathAssignmentId, storedFilename] = filePath.split('/')
+    if (
+      ownerId !== req.user.id ||
+      pathAssignmentId !== assignmentId ||
+      !/^\d{13}-[0-9a-f-]{36}-[a-z0-9._-]{1,100}\.pdf$/i.test(storedFilename || '')
+    ) {
+      return res.status(400).json({ error: 'The uploaded file path is invalid.' })
+    }
+    uploadedPath = filePath
+
+    const { data: assignment, error: assignmentError } = await req.supabase
+      .from('assignments')
+      .select('id, title, created_by')
+      .eq('id', assignmentId)
+      .maybeSingle()
+    if (assignmentError) return next(assignmentError)
+    if (!assignment) return res.status(404).json({ error: 'Assignment not found.' })
+
+    const { data: existingSubmission, error: existingError } = await req.supabase
+      .from('submissions')
+      .select('id')
+      .eq('assignment_id', assignmentId)
+      .eq('student_id', req.user.id)
+      .maybeSingle()
+    if (existingError) {
       const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
-      if (cleanupError) {
-        console.error('Failed to clean up a PDF after a storage upload error.')
-      }
-      return res.status(502).json({ error: 'Could not store the submitted PDF.' })
+      if (cleanupError) console.error('Failed to clean up a PDF after a duplicate submission lookup error.')
+      return next(existingError)
+    }
+    if (existingSubmission) {
+      const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
+      if (cleanupError) console.error('Failed to clean up a duplicate submission PDF.')
+      return res.status(409).json({ error: 'A submission already exists for this assignment.' })
+    }
+
+    const { data: pdf, error: downloadError } = await req.supabase.storage
+      .from('assignments')
+      .download(uploadedPath)
+    if (downloadError || !pdf) {
+      const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
+      if (cleanupError) console.error('Failed to clean up a PDF that could not be verified.')
+      return res.status(400).json({ error: 'The uploaded PDF could not be verified.' })
+    }
+    if (pdf.size === 0 || pdf.size > MAX_FILE_SIZE) {
+      const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
+      if (cleanupError) console.error('Failed to remove a PDF that exceeds the size limit.')
+      return res.status(413).json({ error: 'PDF files must be between 1 byte and 10 MB.' })
+    }
+    const signature = Buffer.from(await pdf.slice(0, 1024).arrayBuffer())
+    if (!signature.includes(PDF_SIGNATURE)) {
+      const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
+      if (cleanupError) console.error('Failed to remove a PDF with an invalid file signature.')
+      return res.status(400).json({ error: 'The uploaded file does not appear to be a valid PDF.' })
     }
 
     const { data, error: insertError } = await req.supabase
@@ -157,7 +176,7 @@ router.post('/', requireAuth, requireRole('student'), handlePdfUpload, async (re
       .insert({
         assignment_id: assignmentId,
         student_id: req.user.id,
-        file_path: uploadedPath,
+        file_path: filePath,
         status: 'pending',
       })
       .select()
@@ -167,18 +186,39 @@ router.post('/', requireAuth, requireRole('student'), handlePdfUpload, async (re
       const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
       if (cleanupError) {
         console.error('Failed to clean up an unrecorded submission PDF.')
-        return res.status(500).json({
-          error: 'The submission could not be saved and its uploaded file could not be removed. Contact support.',
-        })
+        return res.status(500).json({ error: 'The submission could not be saved or its uploaded file removed. Contact support.' })
       }
-
-      if (insertError.code === '23505') {
-        return res.status(409).json({ error: 'A submission already exists for this assignment.' })
-      }
-      return res.status(500).json({ error: 'Could not save the submission.' })
+      if (insertError.code === '23505') return res.status(409).json({ error: 'A submission already exists for this assignment.' })
+      return next(insertError)
     }
 
-    return res.status(201).json(data)
+    let notificationWarning
+    if (assignment.created_by) {
+      try {
+        const { data: instructor, error: instructorError } = await req.supabase
+          .from('profiles')
+          .select('email, full_name')
+          .eq('id', assignment.created_by)
+          .maybeSingle()
+        if (instructorError) throw instructorError
+        if (instructor?.email) {
+          const studentName = req.profile.full_name || req.profile.email
+          const safeStudentName = escapeHtml(studentName)
+          const safeAssignmentTitle = escapeHtml(assignment.title)
+          await sendEmail({
+            to: instructor.email,
+            subject: `New assignment submission: ${assignment.title.replace(/[\r\n]/g, ' ')}`,
+            html: `<p>Hello ${escapeHtml(instructor.full_name || 'Instructor')},</p><p>${safeStudentName} submitted <strong>${safeAssignmentTitle}</strong>.</p><p>Sign in to the academy portal to review the submission.</p>`,
+            text: `${studentName} submitted "${assignment.title}". Sign in to the academy portal to review the submission.`,
+          })
+        }
+      } catch (emailError) {
+        console.error('Submission was saved but the instructor notification could not be sent.', { status: emailError.status })
+        notificationWarning = 'Submission saved, but the instructor notification email could not be sent.'
+      }
+    }
+
+    return res.status(201).json({ ...data, ...(notificationWarning ? { notification_warning: notificationWarning } : {}) })
   } catch (error) {
     if (uploadedPath) {
       const cleanupError = await removeUploadedFile(req.supabase, uploadedPath)
@@ -189,6 +229,16 @@ router.post('/', requireAuth, requireRole('student'), handlePdfUpload, async (re
     return next(error)
   }
 })
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character])
+}
 
 // POST /submissions/:id/grade (staff only)
 router.post('/:id/grade', requireAuth, requireStaff, async (req, res, next) => {
@@ -225,7 +275,37 @@ router.post('/:id/grade', requireAuth, requireStaff, async (req, res, next) => {
 
     if (error) return next(error)
     if (!data) return res.status(404).json({ error: 'Submission not found.' })
-    return res.json(data)
+
+    let notificationWarning
+    try {
+      const { data: student, error: studentError } = await req.supabase
+        .from('profiles')
+        .select('email, full_name')
+        .eq('id', data.student_id)
+        .maybeSingle()
+      if (studentError) throw studentError
+      const { data: assignment, error: assignmentError } = await req.supabase
+        .from('assignments')
+        .select('title')
+        .eq('id', data.assignment_id)
+        .maybeSingle()
+      if (assignmentError) throw assignmentError
+      if (student?.email && assignment) {
+        const scoreText = `${grade}/100`
+        const feedbackText = feedback ?? 'No written feedback was provided.'
+        await sendEmail({
+          to: student.email,
+          subject: `Your assignment has been graded: ${assignment.title.replace(/[\r\n]/g, ' ')}`,
+          html: `<p>Hello ${escapeHtml(student.full_name || 'student')},</p><p>Your submission for <strong>${escapeHtml(assignment.title)}</strong> has been graded.</p><p>Score: <strong>${scoreText}</strong></p><p>Feedback: ${escapeHtml(feedbackText)}</p><p>Sign in to your academy dashboard to review your grade.</p>`,
+          text: `Hello ${student.full_name || 'student'}, your submission for "${assignment.title}" has been graded. Score: ${scoreText}. Feedback: ${feedbackText}. Sign in to your academy dashboard to review it.`,
+        })
+      }
+    } catch (emailError) {
+      console.error('Grade was saved but the student notification could not be sent.', { status: emailError.status })
+      notificationWarning = 'Grade saved, but the student notification email could not be sent.'
+    }
+
+    return res.json({ ...data, ...(notificationWarning ? { notification_warning: notificationWarning } : {}) })
   } catch (error) {
     return next(error)
   }

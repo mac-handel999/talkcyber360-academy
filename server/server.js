@@ -5,9 +5,13 @@ import { createClient } from '@supabase/supabase-js'
 import submissionsRoutes from './routes/submissions.js'
 import assignmentsRoutes from './routes/assignments.js'
 import coursesRoutes from './routes/courses.js'
+import authRoutes from './routes/auth.js'
+import emailRoutes from './routes/emails.js'
+import academyRoutes from './routes/academy.js'
 
 const app = express()
 const port = process.env.PORT || 3000
+app.set('trust proxy', 1)
 
 // Service-role client — used for storage signed URLs and admin queries.
 // This key must never be sent to the browser.
@@ -23,12 +27,12 @@ app.use(
   cors({
     origin: allowedOrigin,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 )
 
-app.use(express.json())
+app.use(express.json({ limit: '256kb' }))
 
 // Attach the service-role client to every request for routes that need it.
 app.use((req, res, next) => {
@@ -38,6 +42,9 @@ app.use((req, res, next) => {
 
 app.get('/health', (req, res) => res.json({ ok: true }))
 
+app.use('/auth', authRoutes)
+app.use('/emails', emailRoutes)
+app.use('/academy', academyRoutes)
 app.use('/submissions', submissionsRoutes)
 app.use('/assignments', assignmentsRoutes)
 app.use('/courses', coursesRoutes)
@@ -50,11 +57,16 @@ app.use((req, res) => {
 // Global error handler
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', err)
-  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500
+  if (err.retryAfter) res.set('Retry-After', err.retryAfter)
   const message = status < 500 ? err.message : 'Internal server error'
   res.status(status).json({ error: message })
 })
 
-app.listen(port, () => {
-  console.log(`server running on http://localhost:${port}`)
-})
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    console.log(`server running on http://localhost:${port}`)
+  })
+}
+
+export default app
