@@ -15,6 +15,7 @@ import {
   QuizPlayer,
 } from '../components/ui'
 import LessonBody from '../components/LessonBody'
+import LoadError from '../components/LoadError'
 import { getPricing, getCoursePlans, computeExpiry, formatPrice } from '../config/pricing'
 
 const lessonStatusIcon = (status) => {
@@ -37,6 +38,7 @@ export default function CourseDetail() {
   const [enrollment, setEnrollment] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [enrolling, setEnrolling] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
   const [openModuleId, setOpenModuleId] = useState(null)
@@ -71,8 +73,9 @@ export default function CourseDetail() {
       if (accessData && accessData.free && !enrollmentList.some((e) => e.course_id === courseId && e.status === 'active')) {
         // Free courses: instant active enrollment (no server row needed)
       }
+      setLoadError('')
     } catch (err) {
-      setError(err.message || 'Unable to load course.')
+      setLoadError(err.message || 'Unable to load course.')
     } finally {
       setLoading(false)
     }
@@ -112,10 +115,19 @@ export default function CourseDetail() {
     )
   }
 
-  if (error || !course) {
+  if (loadError) {
     return (
       <div style={{ display: 'grid', placeItems: 'center', height: '60vh', gap: 16 }}>
-        <p style={{ color: 'var(--text-secondary)' }}>{error || 'Course not found.'}</p>
+        <LoadError title="Could not load this course" message={loadError} onRetry={() => { void loadCourse() }} />
+        <Button variant="ghost" size="sm" onClick={() => navigate('/courses')}>Back to catalogue</Button>
+      </div>
+    )
+  }
+
+  if (!course) {
+    return (
+      <div style={{ display: 'grid', placeItems: 'center', height: '60vh', gap: 16 }}>
+        <p style={{ color: 'var(--text-secondary)' }}>Course not found.</p>
         <Button variant="ghost" size="sm" onClick={() => navigate('/courses')}>Back to catalogue</Button>
       </div>
     )

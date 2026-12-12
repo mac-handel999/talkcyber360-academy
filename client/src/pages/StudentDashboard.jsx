@@ -18,6 +18,8 @@ import {
   Drawer,
 } from '../components/ui'
 import { userAvatarColor, userInitials } from '../lib/avatar'
+import { profileDisplayName } from '../lib/displayName'
+import LoadError from '../components/LoadError'
 import LessonBody from '../components/LessonBody'
 import { getPricing, getCoursePlans, formatPrice } from '../config/pricing'
 
@@ -67,6 +69,7 @@ export default function StudentDashboard() {
   const [quizResults, setQuizResults] = useState({})
   const [studyDraft, setStudyDraft] = useState({ title: '', notes: '', ...defaultStudyTimes() })
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [success, setSuccess] = useState('')
   const [addStudyOpen, setAddStudyOpen] = useState(false)
 
@@ -103,9 +106,14 @@ export default function StudentDashboard() {
       setStudySchedule(studyPlan)
       setClassSessions(sessions)
       setEnrollments(enrollmentList || [])
+      setLoadError('')
       await refreshAwards()
     } catch (err) {
-      setError(err.message || 'Unable to load dashboard')
+      if (silent) {
+        setError(err.message || 'Unable to refresh dashboard data.')
+      } else {
+        setLoadError(err.message || 'Unable to load dashboard')
+      }
     } finally {
       if (!silent) setLoading(false)
     }
@@ -355,10 +363,20 @@ export default function StudentDashboard() {
     )
   }
 
-  const displayName = profile?.full_name || profile?.username || 'Learner'
+  if (loadError) {
+    return (
+      <LoadError
+        title="Could not load your dashboard"
+        message={loadError}
+        onRetry={() => { void loadDashboard() }}
+      />
+    )
+  }
+
+  const displayName = profileDisplayName(profile)
   const firstName = displayName.split(' ')[0]
-  const avatarColor = userAvatarColor(profile?.username || '')
-  const initials = userInitials(profile?.username || '?')
+  const avatarColor = userAvatarColor(displayName)
+  const initials = userInitials(displayName)
 
   return (
     <div className="dashboard-page">

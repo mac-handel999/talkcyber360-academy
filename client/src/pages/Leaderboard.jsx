@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
 import useAcademyRealtime from '../hooks/useAcademyRealtime'
 import { Card, Badge, Avatar, StatTile, EmptyState, Skeleton, Button } from '../components/ui'
+import LoadError from '../components/LoadError'
+import { safePublicLabel } from '../lib/displayName'
 
 const boards = [
   { key: 'active', title: 'Active days', unit: 'days', icon: '📅' },
@@ -62,6 +64,10 @@ export default function Leaderboard() {
     )
   }
 
+  if (!loading && error && !scores) {
+    return <LoadError title="Could not load the leaderboard" message={error} onRetry={() => { void refresh() }} />
+  }
+
   return (
     <div className="leaderboard-page">
       <section className="leaderboard-intro">
@@ -118,9 +124,9 @@ export default function Leaderboard() {
                       <span className="podium-stars" aria-hidden="true">{rank === 1 ? '★ ★ ★' : '★'}</span>
                       <span className="podium-rank" style={{ color: config.color }}>{config.place}</span>
                       <div className="podium-avatar">
-                        <Avatar src="" alt={entry.username} size="lg" status={true} />
+                        <Avatar src="" alt={safePublicLabel(entry.username)} size="lg" status={true} />
                       </div>
-                      <strong className="podium-username">@{entry.username}</strong>
+                      <strong className="podium-username">@{safePublicLabel(entry.username)}</strong>
                       <span className="podium-points" style={{ color: config.color }}>
                         {entry.points.toLocaleString()}
                         <small>Pts</small>
@@ -149,9 +155,9 @@ export default function Leaderboard() {
                     <div key={entry.username} className="ranking-row">
                       <span className="ranking-number">{String(rank).padStart(2, '0')}</span>
                       <div className="ranking-avatar">
-                        <Avatar src="" alt={entry.username} size="md" status={true} />
+                        <Avatar src="" alt={safePublicLabel(entry.username)} size="md" status={true} />
                       </div>
-                      <span className="ranking-username">@{entry.username}</span>
+                      <span className="ranking-username">@{safePublicLabel(entry.username)}</span>
                       <div className="ranking-awards">
                         <Badge variant="neutral">{entry.badges}</Badge>
                         <Badge variant="neutral">{entry.certificates}</Badge>
@@ -178,8 +184,8 @@ export default function Leaderboard() {
                       <div key={`${entry.username}-${index}`} className="metric-row">
                         <span className="metric-rank">{String(index + 1).padStart(2, '0')}</span>
                         <div className="metric-user">
-                          <Avatar src="" alt={entry.username} size="sm" status={true} />
-                          <span>@{entry.username}</span>
+                          <Avatar src="" alt={safePublicLabel(entry.username)} size="sm" status={true} />
+                          <span>@{safePublicLabel(entry.username)}</span>
                         </div>
                         <strong className="metric-value">{entry.value} <span>{board.unit}</span></strong>
                       </div>

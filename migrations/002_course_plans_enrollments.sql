@@ -1,8 +1,20 @@
--- talkcyber360 academy migration: course plans + enrollments
--- Run this in the Supabase SQL Editor AFTER schema.sql.
--- Do not edit existing schema rows.
+-- TalkCyber360 Academy migration 002: course plans + enrollments
+-- Run in the Supabase SQL Editor AFTER schema.sql (and after
+-- supabase/migrations/001_course_pack_columns.sql if not yet applied).
+--
+-- Idempotent and non-destructive:
+--   * tables are created only if missing;
+--   * columns are added only if missing (existing tables are never altered
+--     destructively: no drops, no renames, no data changes);
+--   * policies are created only if missing (an existing policy with the
+--     same name is left exactly as it is);
+--   * the pricing seed uses ON CONFLICT DO NOTHING.
+-- Safe to re-run any number of times.
 
--- course_plans: pricing plans per course, seeded from client/src/config/pricing.js.
+-- ---------------------------------------------------------------------------
+-- course_plans: pricing plans per course, seeded from client pricing config.
+-- Used by server/routes/courses.js and server/routes/enrollments.js.
+-- ---------------------------------------------------------------------------
 create table if not exists public.course_plans (
   id uuid default gen_random_uuid() primary key,
   course_id uuid references public.courses(id) on delete cascade not null,
@@ -15,33 +27,84 @@ create table if not exists public.course_plans (
   unique (course_id, duration_months)
 );
 
+-- Column guards for databases where an older/partial course_plans exists.
+alter table public.course_plans
+  add column if not exists course_id uuid references public.courses(id) on delete cascade;
+alter table public.course_plans
+  add column if not exists duration_months smallint;
+alter table public.course_plans
+  add column if not exists price_usd numeric;
+alter table public.course_plans
+  add column if not exists includes_exam boolean not null default false;
+alter table public.course_plans
+  add column if not exists exam_label text;
+alter table public.course_plans
+  add column if not exists is_active boolean not null default true;
+alter table public.course_plans
+  add column if not exists created_at timestamptz not null default now();
+
+create index if not exists course_plans_course_id_idx
+  on public.course_plans (course_id);
+
 alter table public.course_plans enable row level security;
 
--- course_plans: authenticated users read; instructor_admin manages.
-drop policy if exists "course_plans_select" on public.course_plans;
-create policy "course_plans_select" on public.course_plans
-  for select using (auth.uid() is not null);
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    execute 'grant select, insert, update, delete on public.course_plans to authenticated';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant all on public.course_plans to service_role';
+  end if;
+end
+$$;
 
-drop policy if exists "course_plans_insert" on public.course_plans;
-create policy "course_plans_insert" on public.course_plans
-  for insert with check (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+-- course_plans policies: authenticated users read; instructor_admin manages.
+-- Created only if missing.
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'course_plans' and policyname = 'course_plans_select'
+  ) then
+    create policy "course_plans_select" on public.course_plans
+      for select using (auth.uid() is not null);
+  end if;
 
-drop policy if exists "course_plans_update" on public.course_plans;
-create policy "course_plans_update" on public.course_plans
-  for update using (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  )
-  with check (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'course_plans' and policyname = 'course_plans_insert'
+  ) then
+    create policy "course_plans_insert" on public.course_plans
+      for insert with check (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
 
-drop policy if exists "course_plans_delete" on public.course_plans;
-create policy "course_plans_delete" on public.course_plans
-  for delete using (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'course_plans' and policyname = 'course_plans_update'
+  ) then
+    create policy "course_plans_update" on public.course_plans
+      for update using (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      )
+      with check (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'course_plans' and policyname = 'course_plans_delete'
+  ) then
+    create policy "course_plans_delete" on public.course_plans
+      for delete using (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
+end
+$$;
 
 -- Seed course_plans from the pricing config, keyed by course code.
 -- Free courses (TC360-101, TC360-102) get no rows.
@@ -71,7 +134,10 @@ from pricing_seed pricing
 join public.courses course on course.course_code = pricing.course_code
 on conflict (course_id, duration_months) do nothing;
 
+-- ---------------------------------------------------------------------------
 -- enrollments: a student's enrollment in a course under a chosen plan.
+-- Used by server/routes/enrollments.js.
+-- ---------------------------------------------------------------------------
 create table if not exists public.enrollments (
   id uuid default gen_random_uuid() primary key,
   student_id uuid references public.profiles(id) on delete cascade not null,
@@ -88,39 +154,101 @@ create table if not exists public.enrollments (
   unique (student_id, course_id)
 );
 
+-- Column guards for databases where an older/partial enrollments exists.
+alter table public.enrollments
+  add column if not exists student_id uuid references public.profiles(id) on delete cascade;
+alter table public.enrollments
+  add column if not exists course_id uuid references public.courses(id) on delete cascade;
+alter table public.enrollments
+  add column if not exists plan_id uuid references public.course_plans(id) on delete set null;
+alter table public.enrollments
+  add column if not exists duration_months smallint;
+alter table public.enrollments
+  add column if not exists price_paid_usd numeric;
+alter table public.enrollments
+  add column if not exists status text not null default 'pending_payment';
+alter table public.enrollments
+  add column if not exists starts_at timestamptz;
+alter table public.enrollments
+  add column if not exists expires_at timestamptz;
+alter table public.enrollments
+  add column if not exists created_at timestamptz not null default now();
+alter table public.enrollments
+  add column if not exists updated_at timestamptz not null default now();
+
+create index if not exists enrollments_student_id_idx
+  on public.enrollments (student_id);
+create index if not exists enrollments_course_id_idx
+  on public.enrollments (course_id);
+create index if not exists enrollments_status_idx
+  on public.enrollments (status);
+
 alter table public.enrollments enable row level security;
 
--- enrollments: students read only their own; instructor_admin manages all.
-drop policy if exists "enrollments_select" on public.enrollments;
-create policy "enrollments_select" on public.enrollments
-  for select using (
-    auth.uid() = student_id
-    or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    execute 'grant select, insert, update, delete on public.enrollments to authenticated';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant all on public.enrollments to service_role';
+  end if;
+end
+$$;
 
-drop policy if exists "enrollments_insert" on public.enrollments;
-create policy "enrollments_insert" on public.enrollments
-  for insert with check (
-    auth.uid() = student_id
-    and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'student')
-  );
+-- enrollments policies: students read (and create) only their own rows;
+-- instructor_admin manages all rows. Created only if missing.
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'enrollments' and policyname = 'enrollments_select'
+  ) then
+    create policy "enrollments_select" on public.enrollments
+      for select using (
+        auth.uid() = student_id
+        or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
 
-drop policy if exists "enrollments_update" on public.enrollments;
-create policy "enrollments_update" on public.enrollments
-  for update using (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  )
-  with check (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'enrollments' and policyname = 'enrollments_insert'
+  ) then
+    create policy "enrollments_insert" on public.enrollments
+      for insert with check (
+        auth.uid() = student_id
+        or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
 
-drop policy if exists "enrollments_delete" on public.enrollments;
-create policy "enrollments_delete" on public.enrollments
-  for delete using (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
-  );
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'enrollments' and policyname = 'enrollments_update'
+  ) then
+    create policy "enrollments_update" on public.enrollments
+      for update using (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      )
+      with check (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
 
--- Track enrollment lifecycle in the realtime publication.
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'enrollments' and policyname = 'enrollments_delete'
+  ) then
+    create policy "enrollments_delete" on public.enrollments
+      for delete using (
+        exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'instructor_admin')
+      );
+  end if;
+end
+$$;
+
+-- Track enrollment lifecycle in the realtime publication (only if the
+-- publication exists and the table is not already a member).
 do $$
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
@@ -151,3 +279,7 @@ drop trigger if exists set_enrollment_updated_at on public.enrollments;
 create trigger set_enrollment_updated_at
   before update on public.enrollments
   for each row execute procedure public.set_enrollment_updated_at();
+
+-- Make the new tables/columns visible to PostgREST immediately
+-- (fixes PGRST205 "Could not find the table ... in the schema cache").
+notify pgrst, 'reload schema';

@@ -11,6 +11,7 @@ import {
   useToast,
 } from '../components/ui'
 import { getPricing, getCoursePlans, formatPrice } from '../config/pricing'
+import LoadError from '../components/LoadError'
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
 
@@ -21,6 +22,7 @@ export default function CourseCatalogue() {
   const [enrollments, setEnrollments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
 
   // Filters
   const [filterType, setFilterType] = useState('all') // all | free | paid
@@ -41,8 +43,10 @@ export default function CourseCatalogue() {
       setCourses(courseList)
       setModules(moduleList)
       setEnrollments(enrollmentList || [])
+      setLoadError('')
     } catch (err) {
       setError(err.message || 'Unable to load course catalogue.')
+      setLoadError(err.message || 'Unable to load course catalogue.')
       pushToast('error', 'Could not load courses')
     } finally {
       setLoading(false)
@@ -135,6 +139,16 @@ export default function CourseCatalogue() {
         <Skeleton circle avatar />
         <p style={{ color: 'var(--text-secondary)' }}>Loading course catalogue…</p>
       </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <LoadError
+        title="Could not load the course catalogue"
+        message={loadError}
+        onRetry={() => { void loadCatalogue() }}
+      />
     )
   }
 

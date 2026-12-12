@@ -31,5 +31,7 @@ export async function apiFetch(path, options = {}) {
     throw new Error(body.error || `Request failed: ${res.status}`)
   }
   if (res.status === 204) return null
-  return res.json()
+  return res.json().catch(() => {
+    throw new Error('The server returned an unexpected response. Please try again.')
+  })
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
 import {
@@ -13,7 +13,6 @@ import {
   Skeleton,
   StatTile,
 } from './ui'
-import { userAvatarColor, userInitials } from '../lib/avatar'
 import { profileDisplayName } from '../lib/displayName'
 import ErrorBoundary from './ErrorBoundary'
 
@@ -53,9 +52,6 @@ export default function Shell({ children }) {
   }, [profile?.role])
 
   const displayName = useMemo(() => profileDisplayName(profile), [profile])
-
-  const avatarInitials = useMemo(() => userInitials(displayName), [displayName])
-  const avatarColor = useMemo(() => userAvatarColor(displayName), [displayName])
 
   useEffect(() => {
     const handleResize = () => setSidebarOpen(false)
@@ -357,7 +353,7 @@ export default function Shell({ children }) {
         </header>
 
         <main className="main-content">
-          <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+          <ErrorBoundary key={location.pathname}>{children ?? <Outlet />}</ErrorBoundary>
         </main>
 
         {notificationsPanel}

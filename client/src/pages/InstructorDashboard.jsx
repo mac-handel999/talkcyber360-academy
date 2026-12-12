@@ -19,6 +19,7 @@ import {
   Dropdown,
   DropdownItem,
 } from '../components/ui'
+import { profileDisplayName } from '../lib/displayName'
 
 const statusOptions = ['all', 'pending', 'graded']
 
@@ -1438,7 +1439,7 @@ export default function InstructorDashboard() {
                           : current.filter((id) => id !== recipient.id))}
                       />
                       <span>
-                        <strong>{recipient.username || `Learner #${recipient.id.slice(0, 6)}`}</strong>
+                        <strong>{profileDisplayName(recipient, `Learner #${recipient.id.slice(0, 6)}`)}</strong>
                         <small>{recipient.role}</small>
                       </span>
                     </label>
@@ -1524,7 +1525,7 @@ export default function InstructorDashboard() {
                       return (
                         <tr key={submission.id}>
                           <td>
-                            <div className="student-name">{submission.profiles?.username || `Learner #${submission.student_id.slice(0, 6)}`}</div>
+                            <div className="student-name">{profileDisplayName(submission.profiles, `Learner #${submission.student_id.slice(0, 6)}`)}</div>
                           </td>
                           <td>{assignment?.title || 'Unknown assignment'}</td>
                           <td>{formatDate(submission.submitted_at)}</td>
@@ -1584,7 +1585,7 @@ export default function InstructorDashboard() {
                       return (
                         <tr key={request.id}>
                           <td>
-                            <div className="student-name">{student.username || `Learner #${request.student_id.slice(0, 6)}`}</div>
+                            <div className="student-name">{profileDisplayName(student, `Learner #${request.student_id.slice(0, 6)}`)}</div>
                             <div className="student-meta">{student.full_name || ''}</div>
                           </td>
                           <td>{course.course_code} · {course.course_name}</td>

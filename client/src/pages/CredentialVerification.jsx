@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
+import { safePublicLabel } from '../lib/displayName'
 
 export default function CredentialVerification() {
   const { publicId } = useParams()
@@ -35,7 +36,7 @@ export default function CredentialVerification() {
           <p className="eyebrow">Verified by TalkCyber360 Academy</p>
           <h1>{credential.type === 'course_certificate' ? 'Certificate of completion' : 'Module achievement'}</h1>
           <p>This credential has been issued to</p>
-          <strong className="verified-username">@{credential.username || 'Academy learner'}</strong>
+          <strong className="verified-username">@{safePublicLabel(credential.username)}</strong>
           {credential.type === 'course_certificate' ? (
             <h2>{credential.course_code} · {credential.title}</h2>
           ) : (

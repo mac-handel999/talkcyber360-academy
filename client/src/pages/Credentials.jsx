@@ -10,6 +10,8 @@ import {
   Tab,
   TabPanel,
 } from '../components/ui'
+import LoadError from '../components/LoadError'
+import { safePublicLabel } from '../lib/displayName'
 
 const POINTS_PER_BADGE = 100
 
@@ -28,6 +30,7 @@ export default function Credentials() {
   const [activeTab, setActiveTab] = useState('badges')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
   const [copying, setCopying] = new Map()
 
   const refresh = useCallback(async () => {
@@ -36,8 +39,9 @@ export default function Credentials() {
     try {
       const data = await apiFetch('/academy/awards/mine')
       setAwards(data || { badges: [], certificates: [], points: 0 })
+      setLoadError('')
     } catch (requestError) {
-      setError(requestError.message || 'Could not load your credentials.')
+      setLoadError(requestError.message || 'Could not load your credentials.')
     } finally {
       setLoading(false)
     }
@@ -97,6 +101,10 @@ export default function Credentials() {
         </div>
       </section>
     )
+  }
+
+  if (loadError) {
+    return <LoadError title="Could not load your credentials" message={loadError} onRetry={() => { void refresh() }} />
   }
 
   const { badges = [], certificates = [], points = 0 } = awards
@@ -160,7 +168,7 @@ export default function Credentials() {
                         <div className="badge-shield" style={{ background: color }} aria-hidden="true">
                           <Avatar
                             src=""
-                            alt={badge.student?.username || 'Badge'}
+                            alt={safePublicLabel(badge.student?.username, 'Badge')}
                             size="sm"
                             className="badge-avatar-initials"
                           />
@@ -338,7 +346,7 @@ export default function Credentials() {
                             ? (credential.course_modules?.title || 'Module badge')
                             : `${credential.courses?.course_code} · ${credential.courses?.course_name}`}
                         </h4>
-                        <span className="verification-user">@{credential.profiles?.username || 'Academy learner'}</span>
+                        <span className="verification-user">@{safePublicLabel(credential.profiles?.username)}</span>
                       </div>
                       <div className="verification-actions">
                         <a

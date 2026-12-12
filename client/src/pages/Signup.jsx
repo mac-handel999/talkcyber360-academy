@@ -63,6 +63,16 @@ export default function Signup() {
             <p className="auth-kicker"><span /> TALKCYBER360 ACADEMY</p>
             <h2>Your cyber journey starts here.</h2>
             <p>Build practical skills, learn at your pace, and grow into the security professional you want to be.</p>
+        <div className="auth-illustration" aria-hidden="true">
+          <div className="auth-illustration-orbit" />
+          <img src="/assets/cyber-academy-hero.png" alt="" />
+          <span className="auth-art-chip auth-art-chip-left">100 pts per badge</span>
+          <span className="auth-art-chip auth-art-chip-right">70% quiz pass</span>
+        </div>
+        <div className="auth-art-footer" aria-hidden="true">
+          <span className="auth-status-dot" />
+          <span>Live classes · Quizzes · Verified certificates</span>
+        </div>
           </div>
         </div>
         <div className="auth-content">
@@ -89,6 +99,16 @@ export default function Signup() {
           <p className="auth-kicker"><span /> TALKCYBER360 ACADEMY</p>
           <h2>Your cyber journey starts here.</h2>
           <p>Build practical skills, learn at your pace, and grow into the security professional you want to be.</p>
+        <div className="auth-illustration" aria-hidden="true">
+          <div className="auth-illustration-orbit" />
+          <img src="/assets/cyber-academy-hero.png" alt="" />
+          <span className="auth-art-chip auth-art-chip-left">100 pts per badge</span>
+          <span className="auth-art-chip auth-art-chip-right">70% quiz pass</span>
+        </div>
+        <div className="auth-art-footer" aria-hidden="true">
+          <span className="auth-status-dot" />
+          <span>Live classes · Quizzes · Verified certificates</span>
+        </div>
         </div>
       </div>
       <div className="auth-content">
