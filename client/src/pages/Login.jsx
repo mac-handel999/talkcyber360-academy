@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { isStaffRole } from '../components/RouteGuards'
-import AuthLayout from '../components/AuthLayout'
+import { Button, Card, Avatar } from '../components/ui'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -35,53 +35,64 @@ export default function Login() {
   }
 
   return (
-    <AuthLayout>
-      <div className="auth-heading">
-        <p className="auth-kicker"><span /> STUDENT PORTAL</p>
-        <h1>Sign in</h1>
-        <p>Welcome back. Sign in to continue your learning journey.</p>
+    <section className="auth-page">
+      <div className="auth-art-panel">
+        <div className="auth-art-copy">
+          <p className="auth-kicker"><span /> TALKCYBER360 ACADEMY</p>
+          <h2>Welcome back, defender.</h2>
+          <p>Pick up where you left off and keep building the skills that make a difference.</p>
+        </div>
       </div>
-      {emailVerified && (
-        <p className="auth-success" role="status">
-          Your email is verified. Sign in to open your student portal.
+      <div className="auth-content">
+        <div className="auth-mobile-brand">
+          <img src="/assets/talkcyber360-wordmark.png" alt="TalkCyber360 Academy" />
+        </div>
+        <div className="auth-heading">
+          <p className="auth-kicker"><span /> STUDENT PORTAL</p>
+          <h1>Sign in</h1>
+          <p>Welcome back. Sign in to continue your learning journey.</p>
+        </div>
+        {emailVerified && (
+          <p className="auth-success" role="status">
+            Your email is verified. Sign in to open your student portal.
+          </p>
+        )}
+        <form onSubmit={handleSubmit} className="auth-form">
+          <label className="auth-field" htmlFor="email">
+            Email address
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="auth-field" htmlFor="password">
+            Password
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          <Button type="submit" variant="primary" size="lg" fullWidth disabled={loading}>
+            {loading ? 'Signing in...' : 'Sign in to your account'}
+          </Button>
+        </form>
+        <p className="auth-switch">
+          New to TalkCyber360 Academy? <Link to="/signup">Create an account</Link>
         </p>
-      )}
-      <form onSubmit={handleSubmit} className="auth-form">
-        <label className="auth-field" htmlFor="email">
-          Email address
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="auth-field" htmlFor="password">
-          Password
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Enter your password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {error && <p className="auth-error" role="alert">{error}</p>}
-        <button type="submit" className="auth-submit" disabled={loading}>
-          {loading ? 'Signing in...' : 'Sign in to your account'}
-          <span aria-hidden="true">→</span>
-        </button>
-      </form>
-      <p className="auth-switch">
-        New to TalkCyber360 Academy? <Link to="/signup">Create an account</Link>
-      </p>
-      <p className="auth-security-note"><span>◈</span> Your account is protected with secure authentication.</p>
-    </AuthLayout>
+        <p className="auth-security-note"><span>◈</span> Your account is protected with secure authentication.</p>
+      </div>
+    </section>
   )
 }

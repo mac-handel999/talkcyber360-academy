@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { Button, Card, Badge, Tag, Skeleton, EmptyState } from '../components/ui'
 
 const learningPaths = [
   {
@@ -6,7 +7,7 @@ const learningPaths = [
     name: 'Cybersecurity Foundations',
     detail: 'Build practical security skills, from core concepts to confident hands-on practice.',
     tags: ['Beginner friendly', 'Self-paced lessons'],
-    icon: '⌘',
+    icon: '◈',
   },
   {
     number: '02',
@@ -51,11 +52,17 @@ export default function LandingPage({ isAuthenticated, isStaff }) {
           </p>
           <div className="hero-actions">
             {isAuthenticated ? (
-              <Link to={dashboardPath} className="primary-button">Go to your portal <span>→</span></Link>
+              <Button variant="primary" size="lg">
+                <Link to={dashboardPath}>Go to your portal <span>→</span></Link>
+              </Button>
             ) : (
               <>
-                <Link to="/signup" className="primary-button">Start learning <span>→</span></Link>
-                <Link to="/login" className="secondary-button">Student sign in</Link>
+                <Button variant="primary" size="lg">
+                  <Link to="/signup">Start learning <span>→</span></Link>
+                </Button>
+                <Button variant="ghost" size="lg">
+                  <Link to="/login">Student sign in</Link>
+                </Button>
               </>
             )}
           </div>
@@ -92,7 +99,7 @@ export default function LandingPage({ isAuthenticated, isStaff }) {
         </div>
         <div className="learning-grid">
           {learningPaths.map((path) => (
-            <article className="learning-card" key={path.number}>
+            <Card key={path.number} raised hoverable className="learning-card">
               <div className="learning-card-top">
                 <span className="learning-icon">{path.icon}</span>
                 <span className="learning-number">{path.number} / PATH</span>
@@ -100,12 +107,14 @@ export default function LandingPage({ isAuthenticated, isStaff }) {
               <h3>{path.name}</h3>
               <p>{path.detail}</p>
               <div className="learning-tags">
-                {path.tags.map((tag) => <span key={tag}>{tag}</span>)}
+                {path.tags.map((tag) => <Tag key={tag}>{tag}</Tag>)}
               </div>
-              <Link to={isAuthenticated ? dashboardPath : '/signup'} className="learning-link">
-                Explore path <span>↗</span>
-              </Link>
-            </article>
+              <Button variant="ghost" size="sm" className="learning-link">
+                <Link to={isAuthenticated ? dashboardPath : '/signup'}>
+                  Explore path <span>↗</span>
+                </Link>
+              </Button>
+            </Card>
           ))}
         </div>
       </section>
@@ -131,11 +140,11 @@ export default function LandingPage({ isAuthenticated, isStaff }) {
         </div>
         <div className="career-grid">
           {careerPaths.map((career, index) => (
-            <article className="career-card" key={career.title}>
+            <Card key={career.title} hoverable className="career-card">
               <span>{String(index + 1).padStart(2, '0')}</span>
               <h3>{career.title}</h3>
               <p>{career.detail}</p>
-            </article>
+            </Card>
           ))}
         </div>
       </section>
