@@ -17,6 +17,40 @@ TalkCyber360 Academy is a responsive, installable cybersecurity learning platfor
 - Installable PWA for supported desktop and mobile browsers.
 - Sendliberty transactional email for verification and class/announcement reminders.
 
+## UI structure
+
+All authenticated routes are wrapped in the persistent `Shell` (sidebar + topbar + user dropdown) and require a Supabase session.
+
+| Route | Page | Purpose |
+|-------|------|---------|
+| `/` | LandingPage | Public landing, sign-in/sign-up, light/dark theme toggle |
+| `/login` | Login | Email/password sign in |
+| `/signup` | Signup | Account creation (email verification via Sendliberty) |
+| `/certificates/:publicId` | CredentialVerification | Public verification — username + credential/course details, never email |
+| `/dashboard` | StudentDashboard | My courses, recent badges, leaderboard snapshot, study plan, billing & enrollments |
+| `/courses` | CourseCatalogue | Course catalogue — type/level/status filters, search, sort, pricing cards |
+| `/courses/:courseId` | CourseDetail | Course hero, sticky enrol card, Overview/Curriculum/Quizzes/Resources tabs, lesson reader modal, quiz player modal |
+| `/leaderboard` | Leaderboard | Gold/bronze/silver podium (top 3), rank 4+ list, special rankings, sticky "Your rank" bar |
+| `/credentials` | Credentials | Module badges, course certificates, verification links — download PDF / copy share link |
+| `/instructor` | InstructorDashboard | Staff portal — stat tiles, Courses & Modules, Lessons, Quizzes, Classes & Memos, Announcements, Submission Queue, Certificate Approvals |
+
+Shared UI library (`client/src/components/ui`): Button, Card, Badge, Avatar, StatTile, Tabs, TabPanel, Modal, Drawer, Dropdown, EmptyState, Skeleton, ProgressBar, ProgressRing, Toast, plus page-specific `QuizPlayer` and `LessonBody`. Pages render `EmptyState` when collections are empty, `Skeleton` while loading, `.notice.error`/`.notice.success` for feedback, and `:focus-visible` rings on interactive elements. Mobile layouts use `max-width: 768px` and `max-width: 480px` breakpoints.
+
+## Screenshots checklist
+
+Capture one desktop screenshot per route for documentation:
+
+- [ ] `/` — LandingPage (light and dark theme)
+- [ ] `/login` and `/signup`
+- [ ] `/dashboard` — StudentDashboard (courses, badges, billing)
+- [ ] `/courses` — CourseCatalogue with filters applied
+- [ ] `/courses/:courseId` — CourseDetail (quiz player modal open)
+- [ ] `/leaderboard` — podium + your-rank bar
+- [ ] `/credentials` — badges + certificates + verification links tabs
+- [ ] `/instructor` — Submission Queue + Certificate Approvals tabs
+- [ ] `/certificates/:publicId` — public verification page
+- [ ] Mobile view (≤480px) of `/dashboard`, `/courses`, `/credentials`
+
 ## Stack
 
 - Frontend: React + Vite + CSS
