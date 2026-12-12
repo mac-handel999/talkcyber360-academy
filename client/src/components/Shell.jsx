@@ -20,7 +20,7 @@ const SIDEBAR_ITEMS = [
   { key: 'courses', label: 'My Courses', href: '/dashboard', icon: '⌘' },
   { key: 'catalogue', label: 'Course Catalogue', href: '/courses', icon: '☰' },
   { key: 'quizzes', label: 'Quizzes', href: '/dashboard', icon: '⟁' },
-  { key: 'badges', label: 'Badges & Certificates', href: '/dashboard', icon: '✦' },
+        { key: 'badges', label: 'Badges & Certificates', href: '/credentials', icon: '✦' },
   { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: '★' },
   { key: 'schedule', label: 'Schedule', href: '/dashboard', icon: '⟳' },
   { key: 'inbox', label: 'Inbox', href: '/dashboard', icon: '✉' },

@@ -38,6 +38,9 @@ export default function Leaderboard() {
 
   const overall = scores?.overall || []
   const podium = overall.slice(0, 3)
+  const userRank = user ? overall.findIndex((entry) => entry.username === user.username) + 1 : 0
+  const userEntry = user ? overall.find((entry) => entry.username === user.username) : null
+  const userPoints = userEntry ? userEntry.points : 0
 
   const podiumConfig = {
     1: { place: 'CHAMPION', color: '#ffca4a', height: '260px', minHeight: '260px' },
@@ -189,6 +192,14 @@ export default function Leaderboard() {
               ))}
             </div>
           </section>
+
+          {user && userRank > 0 && (
+            <div className="your-rank-bar">
+              <span className="your-rank-label">Your rank</span>
+              <span className="your-rank-number">#{userRank}</span>
+              <span className="your-rank-points">{userPoints.toLocaleString()} Pts</span>
+            </div>
+          )}
         </>
       )}
     </div>

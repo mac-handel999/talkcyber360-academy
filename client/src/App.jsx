@@ -6,6 +6,7 @@ import Signup from './pages/Signup'
 import LandingPage from './pages/LandingPage'
 import Leaderboard from './pages/Leaderboard'
 import CredentialVerification from './pages/CredentialVerification'
+import Credentials from './pages/Credentials'
 import Shell from './components/Shell'
 import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="/dashboard" element={<StudentDashboard />} />
             <Route path="/courses" element={<CourseCatalogue />} />
             <Route path="/courses/:courseId" element={<CourseDetail />} />
+            <Route path="/credentials" element={<Credentials />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route
               path="/instructor"

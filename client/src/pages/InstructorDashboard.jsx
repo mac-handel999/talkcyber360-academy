@@ -62,6 +62,8 @@ export default function InstructorDashboard() {
   const [planDraft, setPlanDraft] = useState({ course_id: '', duration_months: '3', price_usd: '', includes_exam: false, exam_label: '' })
   const [editingPlanId, setEditingPlanId] = useState(null)
   const [savingPlan, setSavingPlan] = useState(false)
+  const [approvalDraft, setApprovalDraft] = useState({ certificate: null, mode: null, reason: '' })
+  const [approving, setApproving] = new Map()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -264,6 +266,46 @@ export default function InstructorDashboard() {
       await loadDashboard()
     } catch (err) {
       setError(err.message || 'Could not delete plan.')
+    }
+  }
+
+  async function handleApproveCertificate(certificate) {
+    setApproving((prev) => new Map(prev).set(certificate.id, true))
+    setError('')
+    try {
+      await apiFetch(`/academy/certificates/${certificate.id}/approve`, { method: 'POST' })
+      setSuccess('Certificate approved.')
+      await loadDashboard()
+    } catch (err) {
+      setError(err.message || 'Could not approve certificate.')
+    } finally {
+      setApproving((prev) => {
+        const next = new Map(prev)
+        next.delete(certificate.id)
+        return next
+      })
+    }
+  }
+
+  async function handleReturnCertificate(certificate, reason) {
+    setApproving((prev) => new Map(prev).set(certificate.id, true))
+    setError('')
+    try {
+      await apiFetch(`/academy/certificates/${certificate.id}/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      setSuccess('Certificate returned to student.')
+      setApprovalDraft({ certificate: null, mode: null, reason: '' })
+      await loadDashboard()
+    } catch (err) {
+      setError(err.message || 'Could not return certificate.')
+    } finally {
+      setApproving((prev) => {
+        const next = new Map(prev)
+        next.delete(certificate.id)
+        return next
+      })
     }
   }
 
@@ -692,6 +734,7 @@ export default function InstructorDashboard() {
         <Tab value="classes">Classes & Memos</Tab>
         <Tab value="announcements">Announcements</Tab>
         <Tab value="submissions">Submission Queue</Tab>
+        <Tab value="approvals">Certificate Approvals</Tab>
 
         <TabPanel value="courses">
           <section className="content-grid">
@@ -1506,6 +1549,102 @@ export default function InstructorDashboard() {
                 </tbody>
               </table>
             </div>
+          </Card>
+        </TabPanel>
+
+        <TabPanel value="approvals">
+          <Card hoverable className="certificate-approvals-card">
+            <div className="card-header">
+              <div>
+                <p className="eyebrow">Certificate approvals</p>
+                <h3>Pending certificate review</h3>
+              </div>
+              <p>{certificateRequests.length} certificate request{certificateRequests.length !== 1 ? 's' : ''} awaiting staff approval.</p>
+            </div>
+            {certificateRequests.length === 0 ? (
+              <EmptyState icon="📜" title="No pending approvals" description="All certificate requests have been reviewed." />
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Course</th>
+                      <th>Modules completed</th>
+                      <th>Requested</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {certificateRequests.map((request) => {
+                      const student = request.profiles || {}
+                      const course = request.courses || {}
+                      const isBusy = approving.has(request.id)
+                      const returning = approvalDraft.mode === 'reject' && approvalDraft.certificate?.id === request.id
+                      return (
+                        <tr key={request.id}>
+                          <td>
+                            <div className="student-name">{student.username || `Learner #${request.student_id.slice(0, 6)}`}</div>
+                            <div className="student-meta">{student.full_name || ''}</div>
+                          </td>
+                          <td>{course.course_code} · {course.course_name}</td>
+                          <td>
+                            {request.completion_evidence?.length || 0} of {request.total_modules || 0}
+                          </td>
+                          <td>{formatDate(request.created_at)}</td>
+                          <td className="action-cell">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleApproveCertificate(request)}
+                              disabled={isBusy}
+                            >
+                              {isBusy ? 'Approving…' : 'Approve'}
+                            </Button>
+                            {returning ? (
+                              <>
+                                <textarea
+                                  className="return-reason"
+                                  value={approvalDraft.reason}
+                                  onChange={(e) => setApprovalDraft({ ...approvalDraft, reason: e.target.value })}
+                                  placeholder="Reason for return…"
+                                  rows={2}
+                                />
+                                <div className="return-actions">
+                                  <Button type="button" variant="ghost" size="sm" onClick={() => setApprovalDraft({ certificate: null, mode: null, reason: '' })}>
+                                    Cancel
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="danger"
+                                    size="sm"
+                                    onClick={() => approvalDraft.reason.trim() ? handleReturnCertificate(request, approvalDraft.reason.trim()) : null}
+                                    disabled={isBusy || !approvalDraft.reason.trim()}
+                                  >
+                                    Return
+                                  </Button>
+                                </div>
+                              </>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setApprovalDraft({ certificate: request, mode: 'reject', reason: '' })}
+                                disabled={isBusy}
+                              >
+                                Return with reason
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Card>
         </TabPanel>
       </Tabs>
