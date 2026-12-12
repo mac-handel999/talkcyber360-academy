@@ -18,7 +18,7 @@ import { userAvatarColor, userInitials } from '../lib/avatar'
 const SIDEBAR_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: '◈' },
   { key: 'courses', label: 'My Courses', href: '/dashboard', icon: '⌘' },
-  { key: 'catalogue', label: 'Course Catalogue', href: '/', icon: '☰' },
+  { key: 'catalogue', label: 'Course Catalogue', href: '/courses', icon: '☰' },
   { key: 'quizzes', label: 'Quizzes', href: '/dashboard', icon: '⟁' },
   { key: 'badges', label: 'Badges & Certificates', href: '/dashboard', icon: '✦' },
   { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: '★' },

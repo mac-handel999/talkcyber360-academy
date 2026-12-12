@@ -58,6 +58,10 @@ export default function InstructorDashboard() {
   const [certificateRequests, setCertificateRequests] = useState([])
   const [recipients, setRecipients] = useState([])
   const [submissions, setSubmissions] = useState([])
+  const [coursePlans, setCoursePlans] = useState([])
+  const [planDraft, setPlanDraft] = useState({ course_id: '', duration_months: '3', price_usd: '', includes_exam: false, exam_label: '' })
+  const [editingPlanId, setEditingPlanId] = useState(null)
+  const [savingPlan, setSavingPlan] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -110,13 +114,14 @@ export default function InstructorDashboard() {
   async function loadDashboard({ silent = false } = {}) {
     if (!silent) setLoading(true)
     try {
-      const [assignmentList, submissionList, courseList, moduleList, lessonList, quizList, sessionList, recipientList, certificateList] = await Promise.all([
+      const [assignmentList, submissionList, courseList, moduleList, lessonList, quizList, planList, sessionList, recipientList, certificateList] = await Promise.all([
         apiFetch('/assignments'),
         apiFetch('/submissions'),
         apiFetch('/courses'),
         apiFetch('/courses/modules'),
         apiFetch('/courses/lessons'),
         apiFetch('/courses/quizzes'),
+        apiFetch('/courses/plans').then(data => data || []).catch(() => []),
         apiFetch('/academy/schedule/classes'),
         apiFetch('/emails/recipients'),
         apiFetch('/academy/certificates/review'),
@@ -131,6 +136,7 @@ export default function InstructorDashboard() {
       setModules(moduleList)
       setLessons(lessonList)
       setQuizzes(quizList)
+      setCoursePlans(planList)
       setClassSessions(sessionList)
       setRecipients(recipientList)
       setCertificateRequests(certificateList)
@@ -193,6 +199,71 @@ export default function InstructorDashboard() {
       setError(err.message || 'Failed to create course.')
     } finally {
       setCreatingCourse(false)
+    }
+  }
+
+  function resetPlanDraft() {
+    setEditingPlanId(null)
+    setPlanDraft({ course_id: '', duration_months: '3', price_usd: '', includes_exam: false, exam_label: '' })
+  }
+
+  function editPlan(plan) {
+    setEditingPlanId(plan.id)
+    setPlanDraft({
+      course_id: plan.course_id,
+      duration_months: String(plan.duration_months),
+      price_usd: String(plan.price_usd),
+      includes_exam: Boolean(plan.includes_exam),
+      exam_label: plan.exam_label || '',
+    })
+  }
+
+  async function handleSavePlan(event) {
+    event.preventDefault()
+    if (!planDraft.course_id || !planDraft.duration_months || !planDraft.price_usd) {
+      setError('Choose a course, duration, and price.')
+      return
+    }
+    try {
+      setSavingPlan(true)
+      setError('')
+      setSuccess('')
+      const payload = {
+        duration_months: Number(planDraft.duration_months),
+        price_usd: Number(planDraft.price_usd),
+        includes_exam: planDraft.includes_exam,
+        exam_label: planDraft.exam_label.trim() || null,
+      }
+      if (editingPlanId) {
+        await apiFetch(`/courses/plans/${editingPlanId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        })
+      } else {
+        await apiFetch(`/courses/${planDraft.course_id}/plans`, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+      }
+      resetPlanDraft()
+      setSuccess(editingPlanId ? 'Plan updated.' : 'Plan created.')
+      await loadDashboard()
+    } catch (err) {
+      setError(err.message || 'Could not save plan.')
+    } finally {
+      setSavingPlan(false)
+    }
+  }
+
+  async function handleDeletePlan(plan) {
+    if (!window.confirm(`Delete the ${plan.duration_months}-month plan for this course?`)) return
+    try {
+      await apiFetch(`/courses/plans/${plan.id}`, { method: 'DELETE' })
+      if (editingPlanId === plan.id) resetPlanDraft()
+      setSuccess('Plan deleted.')
+      await loadDashboard()
+    } catch (err) {
+      setError(err.message || 'Could not delete plan.')
     }
   }
 
@@ -746,6 +817,116 @@ export default function InstructorDashboard() {
                 ))}
                 {modules.length === 0 && (
                   <EmptyState icon="⌘" title="No modules yet" description="Create your first module above." />
+                )}
+              </div>
+            </Card>
+
+            <Card hoverable className="create-course-plans-card">
+              <div className="card-header">
+                <div>
+                  <p className="eyebrow">Pricing plans</p>
+                  <h3>Manage course pricing plans</h3>
+                </div>
+              </div>
+              <form className="form-grid" onSubmit={handleSavePlan}>
+                <label>
+                  Course
+                  <select
+                    value={planDraft.course_id}
+                    onChange={(e) => setPlanDraft({ ...planDraft, course_id: e.target.value })}
+                    required
+                  >
+                    <option value="">Select a course</option>
+                    {courses.map((course) => (
+                      <option key={course.id} value={course.id}>
+                        {course.course_code} · {course.course_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Duration (months)
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={planDraft.duration_months}
+                    onChange={(e) => setPlanDraft({ ...planDraft, duration_months: e.target.value })}
+                    placeholder="3"
+                  />
+                </label>
+                <label>
+                  Price (USD)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={planDraft.price_usd}
+                    onChange={(e) => setPlanDraft({ ...planDraft, price_usd: e.target.value })}
+                    placeholder="60"
+                  />
+                </label>
+                <label>
+                  Includes exam
+                  <input
+                    type="checkbox"
+                    checked={planDraft.includes_exam}
+                    onChange={(e) => setPlanDraft({ ...planDraft, includes_exam: e.target.checked })}
+                  />
+                </label>
+                <label>
+                  Exam label
+                  <input
+                    type="text"
+                    value={planDraft.exam_label}
+                    onChange={(e) => setPlanDraft({ ...planDraft, exam_label: e.target.value })}
+                    placeholder="AWS Certified"
+                  />
+                </label>
+                <div className="lesson-form-actions">
+                  {editingPlanId ? (
+                    <>
+                      <Button type="button" variant="ghost" size="sm" onClick={resetPlanDraft}>
+                        Cancel
+                      </Button>
+                      <button type="submit" className="primary-button" disabled={savingPlan}>
+                        {savingPlan ? 'Saving…' : 'Update plan'}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="submit" className="primary-button" disabled={savingPlan}>
+                      {savingPlan ? 'Saving…' : 'Add plan'}
+                    </button>
+                  )}
+                </div>
+              </form>
+              <div className="managed-modules">
+                {coursePlans.map((plan) => {
+                  const course = courses.find((c) => c.id === plan.course_id)
+                  return (
+                    <div key={plan.id} className="managed-module-item">
+                      <div className="managed-module-info">
+                        <div className="managed-module-title">
+                          {course ? `${course.course_code} · ${course.course_name}` : plan.course_id}
+                        </div>
+                        <div className="managed-module-desc">
+                          {plan.duration_months} months · ${Number(plan.price_usd).toLocaleString()} {plan.includes_exam ? '· Includes exam' : ''}
+                        </div>
+                      </div>
+                      <div className="managed-module-actions">
+                        <Button type="button" variant="ghost" size="sm" onClick={() => editPlan(plan)}>
+                          Edit
+                        </Button>
+                        <Button type="button" variant="danger" size="sm" onClick={() => handleDeletePlan(plan)}>
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  )
+                })}
+                {coursePlans.length === 0 && (
+                  <EmptyState icon="💳" title="No pricing plans yet" description="Add a plan for each course above." />
                 )}
               </div>
             </Card>

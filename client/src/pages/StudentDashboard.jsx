@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE, apiFetch } from '../lib/api'
+import { useNavigate } from 'react-router-dom'
 import useAcademyRealtime from '../hooks/useAcademyRealtime'
 import { supabase } from '../lib/supabase'
 import {
@@ -17,6 +18,7 @@ import {
   Drawer,
 } from '../components/ui'
 import { userAvatarColor, userInitials } from '../lib/avatar'
+import { getPricing, getCoursePlans, formatPrice } from '../config/pricing'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 
@@ -43,6 +45,7 @@ function defaultStudyTimes() {
 
 export default function StudentDashboard() {
   const { user, profile } = useAuth()
+  const navigate = useNavigate()
   const [awards, setAwards] = useState({ badges: [], certificates: [], points: 0 })
   const [courses, setCourses] = useState([])
   const [modules, setModules] = useState([])
@@ -50,6 +53,7 @@ export default function StudentDashboard() {
   const [quizzes, setQuizzes] = useState([])
   const [assignments, setAssignments] = useState([])
   const [submissions, setSubmissions] = useState([])
+  const [enrollments, setEnrollments] = useState([])
   const [studySchedule, setStudySchedule] = useState([])
   const [classSessions, setClassSessions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -78,7 +82,7 @@ export default function StudentDashboard() {
   const loadDashboard = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)
     try {
-      const [courseList, moduleList, lessonList, quizList, list, submissionList, studyPlan, sessions] = await Promise.all([
+      const [courseList, moduleList, lessonList, quizList, list, submissionList, studyPlan, sessions, enrollmentList] = await Promise.all([
         apiFetch('/courses'),
         apiFetch('/courses/modules'),
         apiFetch('/courses/lessons'),
@@ -87,6 +91,7 @@ export default function StudentDashboard() {
         apiFetch('/submissions'),
         apiFetch('/academy/schedule/mine'),
         apiFetch('/academy/schedule/classes'),
+        apiFetch('/enrollments/mine').catch(() => []),
       ])
       setCourses(courseList)
       setModules(moduleList)
@@ -96,6 +101,7 @@ export default function StudentDashboard() {
       setSubmissions(submissionList)
       setStudySchedule(studyPlan)
       setClassSessions(sessions)
+      setEnrollments(enrollmentList || [])
       await refreshAwards()
     } catch (err) {
       setError(err.message || 'Unable to load dashboard')
@@ -434,18 +440,44 @@ export default function StudentDashboard() {
                 const courseLessons = lessons.filter((l) => l.course_id === course.id)
                 const completedCount = courseLessons.filter((l) => l.completed_at).length
                 const pct = courseLessons.length ? Math.round((completedCount / courseLessons.length) * 100) : 0
+                const enrollment = enrollments.find((e) => e.course_id === course.id)
+                const pricing = getPricing(course.course_code)
+                const isFree = Boolean(pricing.free)
+                const plans = getCoursePlans(course.course_code)
+                const daysLeft = enrollment?.expires_at
+                  ? Math.max(0, Math.ceil((new Date(enrollment.expires_at) - new Date()) / (1000 * 60 * 60 * 24)))
+                  : null
+                const planLabel = isFree
+                  ? 'Free'
+                  : enrollment
+                    ? `${enrollment.duration_months} months`
+                    : plans.length > 0
+                      ? `${plans[0].months} or ${plans[plans.length - 1].months} months`
+                      : '—'
+
                 return (
-                  <div key={course.id} className="course-item">
+                  <div
+                    key={course.id}
+                    className="course-item"
+                    onClick={() => navigate(`/courses/${course.id}`)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter') navigate(`/courses/${course.id}`) }}
+                  >
                     <div className="course-info">
                       <div className="course-code">{course.course_code}</div>
                       <div className="course-title">{course.course_name}</div>
                       <div className="course-meta">
                         <span>{course.level || 'Beginner'}</span>
                         <span>{course.estimated_hours || 4} hrs</span>
+                        <Badge variant={isFree ? 'success' : 'info'}>{planLabel}</Badge>
                       </div>
                     </div>
                     <div className="course-progress">
                       <ProgressBar value={pct} label={`${pct}%`} />
+                      {daysLeft !== null && (
+                        <div className="course-days-left">{daysLeft} days left</div>
+                      )}
                     </div>
                   </div>
                 )
@@ -626,6 +658,63 @@ export default function StudentDashboard() {
         <p className="activity-note">Each bar shows lessons completed + assignments submitted on that day.</p>
       </section>
 
+      {/* Billing & enrollments */}
+      <section className="billing-section">
+        <div className="card-header">
+          <div>
+            <p className="eyebrow">Billing & enrollments</p>
+            <h3>Your enrollments</h3>
+          </div>
+        </div>
+        <div className="enrollment-list">
+          {enrollments.length === 0 ? (
+            <EmptyState icon="📄" title="No enrollments" description="Browse the course catalogue to enroll in a paid course." />
+          ) : (
+            enrollments.map((enrollment) => {
+              const course = courses.find((c) => c.id === enrollment.course_id)
+              const pricing = course ? getPricing(course.course_code) : { free: false }
+              const isFree = Boolean(pricing.free)
+              const daysLeft = enrollment.expires_at
+                ? Math.max(0, Math.ceil((new Date(enrollment.expires_at) - new Date()) / (1000 * 60 * 60 * 24)))
+                : null
+              return (
+                <div key={enrollment.id} className="enrollment-item">
+                  <div className="enrollment-info">
+                    <div className="enrollment-course">
+                      {course ? course.course_code : 'Unknown course'}
+                      <span className={`enrollment-status ${enrollment.status}`}>{enrollment.status}</span>
+                    </div>
+                    <div className="enrollment-plan">
+                      {isFree ? 'Free' : `${enrollment.duration_months} months · ${formatPrice(enrollment.price_paid_usd)}`}
+                    </div>
+                  </div>
+                  <div className="enrollment-meta">
+                    <div>
+                      <div className="enrollment-label">Starts</div>
+                      <div className="enrollment-value">{enrollment.starts_at ? new Date(enrollment.starts_at).toLocaleDateString() : '—'}</div>
+                    </div>
+                    <div>
+                      <div className="enrollment-label">Expires</div>
+                      <div className="enrollment-value">{enrollment.expires_at ? new Date(enrollment.expires_at).toLocaleDateString() : '—'}</div>
+                    </div>
+                    {daysLeft !== null && (
+                      <div>
+                        <div className="enrollment-label">Days left</div>
+                        <div className="enrollment-value">{daysLeft}</div>
+                      </div>
+                    )}
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => navigate(`/courses/${enrollment.course_id}`)}>
+                    Open course
+                  </Button>
+                </div>
+              )
+            })
+          )}
+        </div>
+        <p className="billing-note">Paid enrollments are activated manually by an instructor after payment. Pending enrollments show as awaiting activation.</p>
+      </section>
+
       {/* Study plan add modal */}
       <Modal open={addStudyOpen} onOpenChange={setAddStudyOpen}>
         <div className="modal-header">
@@ -683,8 +772,6 @@ export default function StudentDashboard() {
           {courses.map((course) => {
             const courseLessons = lessons.filter((l) => l.course_id === course.id)
             const courseModules = modules.filter((m) => m.course_id === course.id)
-            const courseQuizzes = quizzes.filter((q) =>
-              courseModules.some((m) => m.id === q.module_id))
             const completedCount = courseLessons.filter((l) => l.completed_at).length
             const progressPercent = courseLessons.length
               ? Math.round((completedCount / courseLessons.length) * 100)

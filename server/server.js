@@ -8,6 +8,7 @@ import coursesRoutes from './routes/courses.js'
 import authRoutes from './routes/auth.js'
 import emailRoutes from './routes/emails.js'
 import academyRoutes from './routes/academy.js'
+import enrollmentsRoutes from './routes/enrollments.js'
 
 const app = express()
 const port = process.env.PORT || 3000
@@ -48,6 +49,7 @@ app.use('/academy', academyRoutes)
 app.use('/submissions', submissionsRoutes)
 app.use('/assignments', assignmentsRoutes)
 app.use('/courses', coursesRoutes)
+app.use('/enrollments', enrollmentsRoutes)
 
 // 404 handler
 app.use((req, res) => {

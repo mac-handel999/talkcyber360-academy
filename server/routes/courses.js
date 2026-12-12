@@ -218,6 +218,142 @@ router.get('/', requireAuth, async (req, res, next) => {
   }
 })
 
+router.get('/:courseId', requireAuth, async (req, res, next) => {
+  try {
+    const { courseId } = req.params
+    if (!UUID_PATTERN.test(courseId)) {
+      return res.status(400).json({ error: 'A valid course id is required.' })
+    }
+    const { data, error } = await req.supabase
+      .from('courses')
+      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, created_at')
+      .eq('id', courseId)
+      .maybeSingle()
+    if (error) return next(error)
+    if (!data) return res.status(404).json({ error: 'Course not found.' })
+    return res.json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/plans', requireAuth, async (req, res, next) => {
+  try {
+    const { data, error } = await req.supabase
+      .from('course_plans')
+      .select('id, course_id, duration_months, price_usd, includes_exam, exam_label, is_active, created_at, courses(course_code, course_name)')
+      .order('created_at', { ascending: false })
+    if (error) return next(error)
+    return res.json(data || [])
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/:courseId/plans', requireAuth, async (req, res, next) => {
+  try {
+    const { courseId } = req.params
+    if (!UUID_PATTERN.test(courseId)) {
+      return res.status(400).json({ error: 'A valid course id is required.' })
+    }
+    const { data, error } = await req.supabase
+      .from('course_plans')
+      .select('id, duration_months, price_usd, includes_exam, exam_label, is_active, created_at')
+      .eq('course_id', courseId)
+      .order('duration_months')
+    if (error) return next(error)
+    return res.json(data || [])
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.post('/:courseId/plans', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { courseId } = req.params
+    if (!UUID_PATTERN.test(courseId)) {
+      return res.status(400).json({ error: 'A valid course id is required.' })
+    }
+    const { duration_months, price_usd, includes_exam, exam_label } = req.body || {}
+    if (!Number.isInteger(duration_months) || duration_months < 1) {
+      return res.status(400).json({ error: 'duration_months must be a positive integer.' })
+    }
+    if (typeof price_usd !== 'number' || price_usd < 0) {
+      return res.status(400).json({ error: 'price_usd must be a non-negative number.' })
+    }
+    const { data, error } = await req.supabase
+      .from('course_plans')
+      .insert({
+        course_id: courseId,
+        duration_months,
+        price_usd,
+        includes_exam: Boolean(includes_exam),
+        exam_label: exam_label || null,
+        is_active: true,
+      })
+      .select()
+      .single()
+    if (error) return next(error)
+    return res.status(201).json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.put('/plans/:planId', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { planId } = req.params
+    if (!UUID_PATTERN.test(planId)) {
+      return res.status(400).json({ error: 'A valid plan id is required.' })
+    }
+    const { duration_months, price_usd, includes_exam, exam_label, is_active } = req.body || {}
+    const fields = {}
+    if (duration_months !== undefined) {
+      if (!Number.isInteger(duration_months) || duration_months < 1) {
+        return res.status(400).json({ error: 'duration_months must be a positive integer.' })
+      }
+      fields.duration_months = duration_months
+    }
+    if (price_usd !== undefined) {
+      if (typeof price_usd !== 'number' || price_usd < 0) {
+        return res.status(400).json({ error: 'price_usd must be a non-negative number.' })
+      }
+      fields.price_usd = price_usd
+    }
+    if (includes_exam !== undefined) fields.includes_exam = Boolean(includes_exam)
+    if (exam_label !== undefined) fields.exam_label = exam_label || null
+    if (is_active !== undefined) fields.is_active = Boolean(is_active)
+    if (!Object.keys(fields).length) {
+      return res.status(400).json({ error: 'Provide at least one field to update.' })
+    }
+    const { data, error } = await req.supabase
+      .from('course_plans')
+      .update(fields)
+      .eq('id', planId)
+      .select()
+      .maybeSingle()
+    if (error) return next(error)
+    if (!data) return res.status(404).json({ error: 'Plan not found.' })
+    return res.json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.delete('/plans/:planId', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { planId } = req.params
+    if (!UUID_PATTERN.test(planId)) {
+      return res.status(400).json({ error: 'A valid plan id is required.' })
+    }
+    const { error } = await req.supabase.from('course_plans').delete().eq('id', planId)
+    if (error) return next(error)
+    return res.status(204).send()
+  } catch (error) {
+    return next(error)
+  }
+})
+
 router.get('/modules', requireAuth, async (req, res, next) => {
   try {
     const { data, error } = await req.supabase

@@ -9,6 +9,8 @@ import CredentialVerification from './pages/CredentialVerification'
 import Shell from './components/Shell'
 import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
+import CourseCatalogue from './pages/CourseCatalogue'
+import CourseDetail from './pages/CourseDetail'
 
 export default function App() {
   return (
@@ -30,6 +32,8 @@ export default function App() {
             }
           >
             <Route path="/dashboard" element={<StudentDashboard />} />
+            <Route path="/courses" element={<CourseCatalogue />} />
+            <Route path="/courses/:courseId" element={<CourseDetail />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route
               path="/instructor"
