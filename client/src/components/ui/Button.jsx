@@ -1,5 +1,4 @@
 import { forwardRef } from 'react'
-import './Button.css'
 
 export const Button = forwardRef(({ variant = 'primary', size = 'md', disabled, loading, fullWidth, className, children, ...props }, ref) => (
   <button

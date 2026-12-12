@@ -1,18 +1,26 @@
 import { useState, useRef, useEffect, forwardRef } from 'react'
 
-export const Dropdown = forwardRef(({ children, trigger, align = 'right', className, ...props }, ref) => {
-  const [open, setOpen] = useState(false)
+export const Dropdown = forwardRef(({ children, trigger, align = 'right', className, open: openProp, onOpenChange, ...props }, ref) => {
+  const [open, setOpen] = useState(!!openProp)
   const anchorRef = useRef(null)
   const contentRef = useRef(null)
+
+  useEffect(() => {
+    setOpen(!!openProp)
+  }, [openProp])
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (anchorRef.current && !anchorRef.current.contains(e.target) && contentRef.current && !contentRef.current.contains(e.target)) {
         setOpen(false)
+        onOpenChange?.(false)
       }
     }
     const handleKey = (e) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        onOpenChange?.(false)
+      }
     }
     window.addEventListener('mousedown', handleClickOutside)
     window.addEventListener('keydown', handleKey)
@@ -20,7 +28,7 @@ export const Dropdown = forwardRef(({ children, trigger, align = 'right', classN
       window.removeEventListener('mousedown', handleClickOutside)
       window.removeEventListener('keydown', handleKey)
     }
-  }, [])
+  }, [openProp, onOpenChange])
 
   return (
     <div className="ui-dropdown" ref={ref} {...props}>
@@ -32,7 +40,9 @@ export const Dropdown = forwardRef(({ children, trigger, align = 'right', classN
         aria-haspopup="true"
         onClick={(e) => {
           e.stopPropagation()
-          setOpen((prev) => !prev)
+          const next = !open
+          setOpen(next)
+          onOpenChange?.(next)
         }}
       >
         {trigger}
