@@ -3,6 +3,22 @@ import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
 import useAcademyRealtime from '../hooks/useAcademyRealtime'
 import { supabase } from '../lib/supabase'
+import {
+  Button,
+  Card,
+  Badge,
+  Avatar,
+  StatTile,
+  EmptyState,
+  Skeleton,
+  Modal,
+  Drawer,
+  Tabs,
+  Tab,
+  TabPanel,
+  Dropdown,
+  DropdownItem,
+} from '../components/ui'
 
 const statusOptions = ['all', 'pending', 'graded']
 
@@ -64,7 +80,6 @@ export default function InstructorDashboard() {
     image_alt: '',
     sort_order: '0',
   })
-  const [lessonImageFile, setLessonImageFile] = useState(null)
   const [moduleDraft, setModuleDraft] = useState({ course_id: '', title: '', description: '', sort_order: '0' })
   const [editingModuleId, setEditingModuleId] = useState(null)
   const [quizDraft, setQuizDraft] = useState({
@@ -457,7 +472,6 @@ export default function InstructorDashboard() {
       })
       setClassDraft({ title: '', description: '', teams_url: '', ...defaultClassTimes() })
       setSuccess('Class scheduled. Students were notified in the academy inbox and by email.')
-      if (result.notification_warning) setError(result.notification_warning)
       await loadDashboard()
     } catch (requestError) {
       setError(requestError.message || 'Could not schedule class.')
@@ -472,13 +486,17 @@ export default function InstructorDashboard() {
       setSendingMemo(true)
       setError('')
       setSuccess('')
-      const result = await apiFetch('/academy/announcements', {
+      const result = await apiFetch('/academy/memos', {
         method: 'POST',
-        body: JSON.stringify(memoDraft),
+        body: JSON.stringify({
+          title: memoDraft.title,
+          body: memoDraft.body,
+        }),
       })
       setMemoDraft({ title: '', body: '' })
-      setSuccess(`Memo sent to ${result.recipients} students.`)
-      if (result.notification_warning) setError(result.notification_warning)
+      setSuccess('Memo sent to students.')
+      setError(result.email_warning || result.notification_warning || '')
+      await loadDashboard()
     } catch (requestError) {
       setError(requestError.message || 'Could not send memo.')
     } finally {
@@ -488,39 +506,25 @@ export default function InstructorDashboard() {
 
   async function handleSendAnnouncement(event) {
     event.preventDefault()
-    if (!selectedRecipients.length || !emailSubject.trim() || !emailMessage.trim()) {
-      setError('Select at least one recipient and complete the subject and message.')
-      return
-    }
-
     try {
       setSendingEmail(true)
       setError('')
       setSuccess('')
-      const messageHtml = emailMessage
-        .replace(/[&<>"']/g, (character) => ({
-          '&': '&amp;',
-          '<': '&lt;',
-          '>': '&gt;',
-          '"': '&quot;',
-          "'": '&#39;',
-        })[character])
-        .replace(/\n/g, '<br>')
-      const result = await apiFetch('/emails/batch', {
+      await apiFetch('/emails/announce', {
         method: 'POST',
         body: JSON.stringify({
-          user_ids: selectedRecipients,
-          subject: emailSubject.trim(),
-          text: emailMessage.trim(),
-          html: `<p>{{name}},</p><p>${messageHtml}</p>`,
+          recipient_ids: selectedRecipients,
+          subject: emailSubject,
+          message: emailMessage,
         }),
       })
+      setSelectedRecipients([])
       setEmailSubject('')
       setEmailMessage('')
-      setSelectedRecipients([])
-      setSuccess(`Email queued for ${result.total || selectedRecipients.length} recipients. Batch: ${result.batchId}`)
-    } catch (err) {
-      setError(err.message || 'Could not queue the email.')
+      setSuccess(`Email queued for ${selectedRecipients.length} recipients.`)
+      await loadDashboard()
+    } catch (requestError) {
+      setError(requestError.message || 'Could not send announcement.')
     } finally {
       setSendingEmail(false)
     }
@@ -528,25 +532,18 @@ export default function InstructorDashboard() {
 
   async function handleCreateAssignment(event) {
     event.preventDefault()
-    if (!draft.title.trim()) {
-      setError('Assignment title is required.')
+    if (!draft.course_id || !draft.title.trim()) {
+      setError('Choose a course and enter an assignment title.')
       return
     }
-
     try {
       setCreating(true)
       setError('')
       setSuccess('')
       await apiFetch('/assignments', {
         method: 'POST',
-        body: JSON.stringify({
-          title: draft.title,
-          description: draft.description,
-          due_date: draft.due_date || null,
-          course_id: draft.course_id || null,
-        }),
+        body: JSON.stringify(draft),
       })
-
       setDraft({ title: '', description: '', due_date: '', course_id: '' })
       setSuccess('Assignment created successfully.')
       await loadDashboard()
@@ -562,983 +559,825 @@ export default function InstructorDashboard() {
       const data = await apiFetch(`/submissions/${submissionId}/file-url`)
       window.open(data.url, '_blank', 'noopener,noreferrer')
     } catch (err) {
-      setError(err.message || 'Could not open the PDF.')
+      setError(err.message || 'Could not open PDF.')
     }
   }
 
   async function openGradingPanel(submission) {
     setSelectedSubmission(submission)
-    setGradeInput(submission.grade ?? '')
-    setFeedbackInput(submission.feedback ?? '')
+    setGradeInput(String(submission.grade ?? ''))
+    setFeedbackInput(submission.feedback || '')
     setPdfUrl('')
-    try {
-      const data = await apiFetch(`/submissions/${submission.id}/file-url`)
-      setPdfUrl(data.url)
-    } catch (err) {
-      setError(err.message || 'Could not load the PDF.')
-    }
+    const { data } = await apiFetch(`/submissions/${submission.id}/file-url`)
+    setPdfUrl(data.url)
   }
 
   async function submitGrade(event) {
     event.preventDefault()
     if (!selectedSubmission) return
-
-    const gradeValue = gradeInput === '' ? undefined : Number(gradeInput)
-    if (gradeValue !== undefined && (Number.isNaN(gradeValue) || gradeValue < 0 || gradeValue > 100)) {
-      setError('Grade must be a number between 0 and 100.')
-      return
-    }
-
     try {
       setGrading(true)
       setError('')
-      setSuccess('')
-      const gradeResult = await apiFetch(`/submissions/${selectedSubmission.id}/grade`, {
+      await apiFetch(`/submissions/${selectedSubmission.id}/grade`, {
         method: 'POST',
-        body: JSON.stringify({
-          grade: gradeValue,
-          feedback: feedbackInput,
-        }),
+        body: JSON.stringify({ grade: Number(gradeInput), feedback: feedbackInput }),
       })
-
+      setSuccess('Grade saved.')
       setSelectedSubmission(null)
-      setGradeInput('')
-      setFeedbackInput('')
-      setSuccess('Submission graded successfully.')
-      setError(gradeResult.notification_warning || '')
       await loadDashboard()
     } catch (err) {
-      setError(err.message || 'Failed to grade submission.')
+      setError(err.message || 'Could not save grade.')
     } finally {
       setGrading(false)
     }
   }
 
   if (loading) {
-    return <div className="panel"><h2>Loading instructor dashboard…</h2></div>
+    return (
+      <div style={{ display: 'grid', placeItems: 'center', height: '60vh', gap: 16 }}>
+        <Skeleton circle avatar />
+        <p style={{ color: 'var(--text-secondary)' }}>Loading instructor portal…</p>
+      </div>
+    )
   }
 
   return (
-    <div className="page-stack">
-      <section className="panel">
-        <div className="heading-row">
-          <div>
-            <p className="eyebrow">Instructor portal</p>
-            <h1>Welcome, {profile?.full_name || 'Instructor'}</h1>
-          </div>
-        </div>
-
-        <div className="stats-grid">
-          <div className="stat-card">
-            <span>Pending</span>
-            <strong>{summary.pending}</strong>
-          </div>
-          <div className="stat-card">
-            <span>Graded</span>
-            <strong>{summary.graded}</strong>
-          </div>
-          <div className="stat-card">
-            <span>Students</span>
-            <strong>{summary.students}</strong>
-          </div>
-          <div className="stat-card">
-            <span>Average grade</span>
-            <strong>{summary.average || 0}%</strong>
-          </div>
-        </div>
+    <div className="instructor-dashboard">
+      {/* StatTiles row */}
+      <section className="stat-row">
+        <StatTile label="Pending submissions" value={summary.pending} trend={{ dir: 'neutral', label: 'awaiting review' }} icon="⏳" />
+        <StatTile label="Graded" value={summary.graded} trend={{ dir: 'up', label: 'submissions graded' }} icon="✓" />
+        <StatTile label="Students" value={summary.students} trend={{ dir: 'neutral', label: 'with submissions' }} icon="👥" />
+        <StatTile label="Average grade" value={summary.average > 0 ? `${summary.average}%` : '—'} trend={{ dir: 'neutral', label: 'across submissions' }} icon="📊" />
       </section>
 
-      <section className="panel certificate-review-panel">
-        <div className="heading-row compact-row">
-          <div>
-            <p className="eyebrow">Academic verification</p>
-            <h2>Certificate approvals</h2>
-          </div>
-          <span className="self-paced-note">{certificateRequests.length} awaiting review</span>
-        </div>
-        {certificateRequests.length ? (
-          <div className="certificate-review-list">
-            {certificateRequests.map((certificate) => (
-              <article className="certificate-review-item" key={certificate.id}>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {success && <div className="notice success" role="status">{success}</div>}
+
+      <Tabs defaultValue="courses">
+        <Tab value="courses">Courses & Modules</Tab>
+        <Tab value="lessons">Lessons</Tab>
+        <Tab value="quizzes">Quizzes</Tab>
+        <Tab value="classes">Classes & Memos</Tab>
+        <Tab value="announcements">Announcements</Tab>
+        <Tab value="submissions">Submission Queue</Tab>
+
+        <TabPanel value="courses">
+          <section className="content-grid">
+            <Card hoverable className="create-course-card">
+              <div className="card-header">
                 <div>
-                  <strong>@{certificate.profiles.username || certificate.profiles.full_name || 'learner'}</strong>
-                  <span>{certificate.courses.course_code} · {certificate.courses.course_name}</span>
-                  <span>
-                    Completion evidence: {certificate.completion_evidence.length} of {certificate.total_modules} modules
-                    {certificate.completion_evidence.length
-                      ? ` — ${certificate.completion_evidence.join(', ')}`
-                      : ''}
-                  </span>
-                  <time dateTime={certificate.created_at}>
-                    Submitted {new Date(certificate.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
-                  </time>
+                  <p className="eyebrow">Course catalog</p>
+                  <h3>Create a course</h3>
                 </div>
-                <div className="credential-actions">
-                  <button type="button" className="primary-button" onClick={() => reviewCertificate(certificate, 'approve')}>
-                    Approve and issue
-                  </button>
-                  <button type="button" className="ghost-button" onClick={() => reviewCertificate(certificate, 'reject')}>
-                    Return for review
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : <p className="empty-state">No completed programme certificates are waiting for approval.</p>}
-      </section>
-
-      <section className="panel">
-        <h2>Create course</h2>
-        <form className="form-grid" onSubmit={handleCreateCourse}>
-          <label>
-            Course code
-            <input
-              type="text"
-              value={courseDraft.course_code}
-              onChange={(event) => setCourseDraft({ ...courseDraft, course_code: event.target.value })}
-              placeholder="TC360-101"
-            />
-          </label>
-          <label>
-            Course name
-            <input
-              type="text"
-              value={courseDraft.course_name}
-              onChange={(event) => setCourseDraft({ ...courseDraft, course_name: event.target.value })}
-              placeholder="Cybersecurity Foundations"
-            />
-          </label>
-          <button type="submit" className="primary-button" disabled={creatingCourse}>
-            {creatingCourse ? 'Creating…' : 'Create course'}
-          </button>
-        </form>
-      </section>
-
-      <section className="panel module-manager">
-        <div className="heading-row compact-row">
-          <div>
-            <p className="eyebrow">Self-paced learning</p>
-            <h2>Build course modules</h2>
-          </div>
-          <span className="self-paced-note">Arrange each course into sequential modules.</span>
-        </div>
-        <form className="form-grid" onSubmit={handleSaveModule}>
-          <label>
-            Course
-            <select
-              value={moduleDraft.course_id}
-              onChange={(event) => setModuleDraft({ ...moduleDraft, course_id: event.target.value })}
-              disabled={Boolean(editingModuleId)}
-              required
-            >
-              <option value="">Select a course</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.course_code} · {course.course_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Module title
-            <input
-              type="text"
-              maxLength={200}
-              value={moduleDraft.title}
-              onChange={(event) => setModuleDraft({ ...moduleDraft, title: event.target.value })}
-              placeholder="Module 1: Security foundations"
-              required
-            />
-          </label>
-          <label>
-            Module order
-            <input
-              type="number"
-              min="0"
-              max="10000"
-              step="1"
-              value={moduleDraft.sort_order}
-              onChange={(event) => setModuleDraft({ ...moduleDraft, sort_order: event.target.value })}
-            />
-          </label>
-          <label className="full-width">
-            Module overview
-            <textarea
-              value={moduleDraft.description}
-              onChange={(event) => setModuleDraft({ ...moduleDraft, description: event.target.value })}
-              maxLength={2000}
-              rows={3}
-              placeholder="Introduce the topics and learning outcomes in this module."
-            />
-          </label>
-          <div className="lesson-form-actions full-width">
-            <button type="submit" className="primary-button" disabled={savingModule || courses.length === 0}>
-              {savingModule ? 'Saving…' : editingModuleId ? 'Save module changes' : 'Publish module'}
-            </button>
-            {editingModuleId && (
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => {
-                  setEditingModuleId(null)
-                  setModuleDraft({ course_id: '', title: '', description: '', sort_order: '0' })
-                }}
-              >
-                Cancel edit
-              </button>
-            )}
-            {courses.length === 0 && <span>Create a course before adding lessons.</span>}
-          </div>
-        </form>
-
-        <div className="managed-lessons">
-          {courses.map((course) => {
-            const courseModules = modules.filter((module) => module.course_id === course.id)
-            return (
-              <section className="managed-course" key={course.id}>
-                <h3>{course.course_code} · {course.course_name}</h3>
-                {courseModules.length === 0 ? (
-                  <p className="empty-state">No modules published yet.</p>
-                ) : (
-                  courseModules.map((module, index) => (
-                    <article className="managed-lesson" key={module.id}>
-                      <div>
-                        <span className="lesson-status">{String(index + 1).padStart(2, '0')}</span>
-                        <div>
-                          <h4>{module.title}</h4>
-                          <p>{module.description || 'No module overview yet.'}</p>
-                          <small>
-                            {lessons.filter((lesson) => lesson.module_id === module.id).length} topics ·{' '}
-                            {quizzes.filter((quiz) => quiz.module_id === module.id).length} quizzes
-                          </small>
-                        </div>
-                      </div>
-                      <div className="managed-lesson-actions">
-                        <button type="button" className="secondary-button" onClick={() => editModule(module)}>
-                          Edit
-                        </button>
-                        <button type="button" className="ghost-button" onClick={() => deleteModule(module)}>
-                          Delete
-                        </button>
-                      </div>
-                    </article>
-                  ))
-                )}
-              </section>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="panel lesson-manager">
-        <div className="heading-row compact-row">
-          <div>
-            <p className="eyebrow">Topics and study materials</p>
-            <h2>{editingLessonId ? 'Edit lesson topic' : 'Publish a lesson topic'}</h2>
-          </div>
-          <span className="self-paced-note">Text, resource links, and private course images.</span>
-        </div>
-        <form className="form-grid" onSubmit={handleSaveLesson}>
-          <label>
-            Module
-            <select
-              value={lessonDraft.module_id}
-              disabled={Boolean(editingLessonId && lessonDraft.module_id)}
-              onChange={(event) => {
-                const selectedModule = modules.find((item) => item.id === event.target.value)
-                setLessonDraft({
-                  ...lessonDraft,
-                  module_id: event.target.value,
-                  course_id: selectedModule?.course_id || '',
-                  image_path: selectedModule?.id === lessonDraft.module_id ? lessonDraft.image_path : '',
-                })
-              }}
-              required
-            >
-              <option value="">Select a module</option>
-              {modules.filter((module) => !editingLessonId || module.course_id === lessonDraft.course_id).map((module) => {
-                const course = courses.find((item) => item.id === module.course_id)
-                return (
-                  <option key={module.id} value={module.id}>
-                    {course?.course_code || 'Course'} · {module.title}
-                  </option>
-                )
-              })}
-            </select>
-          </label>
-          <label>
-            Topic title
-            <input
-              type="text"
-              maxLength={200}
-              value={lessonDraft.title}
-              onChange={(event) => setLessonDraft({ ...lessonDraft, title: event.target.value })}
-              placeholder="Introduction to threat modeling"
-              required
-            />
-          </label>
-          <label>
-            Topic order
-            <input
-              type="number"
-              min="0"
-              max="10000"
-              step="1"
-              value={lessonDraft.sort_order}
-              onChange={(event) => setLessonDraft({ ...lessonDraft, sort_order: event.target.value })}
-            />
-          </label>
-          <label>
-            Learning resource URL (optional)
-            <input
-              type="url"
-              value={lessonDraft.resource_url}
-              onChange={(event) => setLessonDraft({ ...lessonDraft, resource_url: event.target.value })}
-              placeholder="https://..."
-            />
-          </label>
-          <label className="full-width">
-            Lesson content / transcript
-            <textarea
-              value={lessonDraft.content}
-              onChange={(event) => setLessonDraft({ ...lessonDraft, content: event.target.value })}
-              maxLength={50000}
-              rows={6}
-              placeholder="Write lecture notes, a transcript, or study material for this topic."
-            />
-          </label>
-          <label>
-            Topic image (PNG, JPEG, WebP; up to 5 MB)
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={(event) => setLessonImageFile(event.target.files?.[0] || null)}
-            />
-          </label>
-          <label>
-            Image description (accessibility)
-            <input
-              type="text"
-              maxLength={200}
-              value={lessonDraft.image_alt}
-              onChange={(event) => setLessonDraft({ ...lessonDraft, image_alt: event.target.value })}
-              placeholder="Describe the image"
-            />
-          </label>
-          <div className="lesson-form-actions full-width">
-            <button type="submit" className="primary-button" disabled={savingLesson || modules.length === 0}>
-              {savingLesson ? 'Saving…' : editingLessonId ? 'Save topic changes' : 'Publish topic'}
-            </button>
-            {editingLessonId && (
-              <button type="button" className="secondary-button" onClick={resetLessonDraft}>
-                Cancel edit
-              </button>
-            )}
-            {modules.length === 0 && <span>Publish a module before adding topics.</span>}
-          </div>
-        </form>
-        <div className="managed-lessons">
-          {modules.map((module) => {
-            const moduleLessons = lessons.filter((lesson) => lesson.module_id === module.id)
-            if (moduleLessons.length === 0) return null
-            return (
-              <section className="managed-course" key={module.id}>
-                <h3>{module.title}</h3>
-                {moduleLessons.map((lesson, index) => (
-                  <article className="managed-lesson" key={lesson.id}>
-                    <div>
-                      <span className="lesson-status">{String(index + 1).padStart(2, '0')}</span>
-                      <div>
-                        <h4>{lesson.title}</h4>
-                        <p>{lesson.content || lesson.resource_url}</p>
-                      </div>
-                    </div>
-                    <div className="managed-lesson-actions">
-                      <button type="button" className="secondary-button" onClick={() => editLesson(lesson)}>
-                        Edit
-                      </button>
-                      <button type="button" className="ghost-button" onClick={() => handleDeleteLesson(lesson)}>
-                        Delete
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </section>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="panel quiz-manager">
-        <div className="heading-row compact-row">
-          <div>
-            <p className="eyebrow">Knowledge checks</p>
-            <h2>Create a quiz</h2>
-          </div>
-          <span className="self-paced-note">Correct answers are only revealed after submission.</span>
-        </div>
-        <form className="form-grid" onSubmit={handleCreateQuiz}>
-          <label>
-            Module
-            <select
-              required
-              value={quizDraft.module_id}
-              onChange={(event) => setQuizDraft({ ...quizDraft, module_id: event.target.value })}
-            >
-              <option value="">Select a module</option>
-              {modules.map((module) => (
-                <option key={module.id} value={module.id}>{module.title}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Quiz title
-            <input
-              required
-              maxLength={200}
-              value={quizDraft.title}
-              onChange={(event) => setQuizDraft({ ...quizDraft, title: event.target.value })}
-              placeholder="Module 1 knowledge check"
-            />
-          </label>
-          <label>
-            Maximum attempts (1–10)
-            <input
-              type="number"
-              min="1"
-              max="10"
-              value={quizDraft.max_attempts}
-              onChange={(event) => setQuizDraft({ ...quizDraft, max_attempts: event.target.value })}
-            />
-          </label>
-          <label className="checkbox-field">
-            <input
-              type="checkbox"
-              checked={quizDraft.is_pop_quiz}
-              onChange={(event) => setQuizDraft({ ...quizDraft, is_pop_quiz: event.target.checked })}
-            />
-            Present as a pop-up quiz
-          </label>
-          <label className="full-width">
-            Quiz instructions
-            <textarea
-              rows={2}
-              maxLength={2000}
-              value={quizDraft.description}
-              onChange={(event) => setQuizDraft({ ...quizDraft, description: event.target.value })}
-              placeholder="Optional instructions for students."
-            />
-          </label>
-          <div className="quiz-question-builder full-width">
-            {quizDraft.questions.map((question, questionIndex) => (
-              <fieldset className="quiz-question" key={questionIndex}>
-                <legend>Question {questionIndex + 1}</legend>
+              </div>
+              <form className="form-grid" onSubmit={handleCreateCourse}>
                 <label>
-                  Prompt
-                  <textarea
+                  Course code
+                  <input
+                    type="text"
+                    maxLength={40}
                     required
-                    rows={2}
-                    maxLength={1000}
-                    value={question.prompt}
-                    onChange={(event) => setQuizDraft((current) => ({
-                      ...current,
-                      questions: current.questions.map((item, index) => index === questionIndex
-                        ? { ...item, prompt: event.target.value }
-                        : item),
-                    }))}
+                    value={courseDraft.course_code}
+                    onChange={(e) => setCourseDraft({ ...courseDraft, course_code: e.target.value })}
+                    placeholder="TC360-301"
                   />
                 </label>
-                <div className="quiz-choice-builder">
-                  {question.choices.map((choice, choiceIndex) => (
-                    <label key={choiceIndex}>
-                      <span>Choice {choiceIndex + 1}</span>
+                <label>
+                  Course name
+                  <input
+                    type="text"
+                    maxLength={200}
+                    required
+                    value={courseDraft.course_name}
+                    onChange={(e) => setCourseDraft({ ...courseDraft, course_name: e.target.value })}
+                    placeholder="Advanced Network Security"
+                  />
+                </label>
+                <button type="submit" className="primary-button" disabled={creatingCourse}>
+                  {creatingCourse ? 'Creating…' : 'Create course'}
+                </button>
+              </form>
+            </Card>
+
+            <Card hoverable className="create-module-card">
+              <div className="card-header">
+                <div>
+                  <p className="eyebrow">Course modules</p>
+                  <h3>Add a module</h3>
+                </div>
+              </div>
+              <form className="form-grid" onSubmit={handleSaveModule}>
+                <label>
+                  Course
+                  <select
+                    value={moduleDraft.course_id}
+                    onChange={(e) => setModuleDraft({ ...moduleDraft, course_id: e.target.value })}
+                  >
+                    <option value="">Select a course</option>
+                    {courses.map((course) => (
+                      <option key={course.id} value={course.id}>
+                        {course.course_code} · {course.course_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Title
+                  <input
+                    type="text"
+                    required
+                    value={moduleDraft.title}
+                    onChange={(e) => setModuleDraft({ ...moduleDraft, title: e.target.value })}
+                    placeholder="Network foundations"
+                  />
+                </label>
+                <label>
+                  Description
+                  <input
+                    type="text"
+                    value={moduleDraft.description}
+                    onChange={(e) => setModuleDraft({ ...moduleDraft, description: e.target.value })}
+                    placeholder="Module description"
+                  />
+                </label>
+                <label>
+                  Sort order
+                  <input
+                    type="number"
+                    value={moduleDraft.sort_order}
+                    onChange={(e) => setModuleDraft({ ...moduleDraft, sort_order: e.target.value })}
+                    placeholder="0"
+                  />
+                </label>
+                <div className="lesson-form-actions">
+                  {editingModuleId ? (
+                    <>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => { setEditingModuleId(null); setModuleDraft({ course_id: '', title: '', description: '', sort_order: '0' }) }}>
+                        Cancel
+                      </Button>
+                      <button type="submit" className="primary-button" disabled={savingModule}>
+                        {savingModule ? 'Saving…' : 'Update module'}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="submit" className="primary-button" disabled={savingModule}>
+                      {savingModule ? 'Publishing…' : 'Publish module'}
+                    </button>
+                  )}
+                </div>
+              </form>
+              <div className="managed-modules">
+                {modules.map((module) => (
+                  <div key={module.id} className="managed-module-item">
+                    <div className="managed-module-info">
+                      <div className="managed-module-title">{module.title}</div>
+                      <div className="managed-module-desc">{module.description || 'No description'}</div>
+                    </div>
+                    <div className="managed-module-actions">
+                      <Button type="button" variant="ghost" size="sm" onClick={() => editModule(module)}>
+                        Edit
+                      </Button>
+                      <Button type="button" variant="danger" size="sm" onClick={() => deleteModule(module)}>
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                {modules.length === 0 && (
+                  <EmptyState icon="⌘" title="No modules yet" description="Create your first module above." />
+                )}
+              </div>
+            </Card>
+          </section>
+        </TabPanel>
+
+        <TabPanel value="lessons">
+          <section className="content-grid">
+            <Card hoverable className="create-lesson-card">
+              <div className="card-header">
+                <div>
+                  <p className="eyebrow">Author content</p>
+                  <h3>Create or edit a lesson</h3>
+                </div>
+              </div>
+              <form className="lesson-form" onSubmit={handleSaveLesson}>
+                <label>
+                  Course
+                  <select
+                    value={lessonDraft.course_id}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, course_id: e.target.value })}
+                  >
+                    <option value="">Select a course</option>
+                    {courses.map((course) => (
+                      <option key={course.id} value={course.id}>
+                        {course.course_code} · {course.course_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Module
+                  <select
+                    value={lessonDraft.module_id}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, module_id: e.target.value })}
+                  >
+                    <option value="">Select a module</option>
+                    {modules.filter((m) => m.course_id === lessonDraft.course_id).map((module) => (
+                      <option key={module.id} value={module.id}>
+                        {module.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="full-width">
+                  Title
+                  <input
+                    type="text"
+                    required
+                    value={lessonDraft.title}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, title: e.target.value })}
+                    placeholder="Lesson title"
+                  />
+                </label>
+                <label className="full-width">
+                  Content
+                  <textarea
+                    rows={6}
+                    value={lessonDraft.content}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, content: e.target.value })}
+                    placeholder="Write lesson content here…"
+                  />
+                </label>
+                <label className="full-width">
+                  Resource URL (optional)
+                  <input
+                    type="url"
+                    value={lessonDraft.resource_url}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, resource_url: e.target.value })}
+                    placeholder="https://example.com/reference"
+                  />
+                </label>
+                <label>
+                  Image alt text
+                  <input
+                    type="text"
+                    value={lessonDraft.image_alt}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, image_alt: e.target.value })}
+                    placeholder="Image description"
+                  />
+                </label>
+                <label>
+                  Sort order
+                  <input
+                    type="number"
+                    value={lessonDraft.sort_order}
+                    onChange={(e) => setLessonDraft({ ...lessonDraft, sort_order: e.target.value })}
+                    placeholder="0"
+                  />
+                </label>
+                <div className="lesson-form-actions">
+                  {editingLessonId ? (
+                    <>
+                      <Button type="button" variant="ghost" size="sm" onClick={resetLessonDraft}>
+                        Cancel
+                      </Button>
+                      <button type="submit" className="primary-button" disabled={savingLesson}>
+                        {savingLesson ? 'Saving…' : 'Update lesson'}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="submit" className="primary-button" disabled={savingLesson}>
+                      {savingLesson ? 'Publishing…' : 'Publish lesson'}
+                    </button>
+                  )}
+                </div>
+              </form>
+            </Card>
+          </section>
+        </TabPanel>
+
+        <TabPanel value="quizzes">
+          <section className="content-grid">
+            <Card hoverable className="create-quiz-card">
+              <div className="card-header">
+                <div>
+                  <p className="eyebrow">Assessment authoring</p>
+                  <h3>Create a quiz</h3>
+                </div>
+              </div>
+              <form className="quiz-form" onSubmit={handleCreateQuiz}>
+                <label>
+                  Module
+                  <select
+                    value={quizDraft.module_id}
+                    onChange={(e) => setQuizDraft({ ...quizDraft, module_id: e.target.value })}
+                  >
+                    <option value="">Select a module</option>
+                    {modules.map((module) => (
+                      <option key={module.id} value={module.id}>
+                        {module.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="full-width">
+                  Title
+                  <input
+                    type="text"
+                    required
+                    value={quizDraft.title}
+                    onChange={(e) => setQuizDraft({ ...quizDraft, title: e.target.value })}
+                    placeholder="Module 1 checkpoint"
+                  />
+                </label>
+                <label className="full-width">
+                  Description
+                  <input
+                    type="text"
+                    value={quizDraft.description}
+                    onChange={(e) => setQuizDraft({ ...quizDraft, description: e.target.value })}
+                    placeholder="Quiz description"
+                  />
+                </label>
+                <label>
+                  Max attempts
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={quizDraft.max_attempts}
+                    onChange={(e) => setQuizDraft({ ...quizDraft, max_attempts: e.target.value })}
+                    placeholder="3"
+                  />
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={quizDraft.is_pop_quiz}
+                    onChange={(e) => setQuizDraft({ ...quizDraft, is_pop_quiz: e.target.checked })}
+                  />
+                  <span>Pop-up quiz</span>
+                </label>
+                <div className="quiz-questions">
+                  <h4>Questions</h4>
+                  {quizDraft.questions.map((question, questionIndex) => (
+                    <fieldset key={question.id || questionIndex} className="quiz-question">
+                      <legend>{questionIndex + 1}. Question</legend>
+                      <label className="full-width">
+                        Prompt
+                        <input
+                          type="text"
+                          required
+                          maxLength={1000}
+                          value={question.prompt}
+                          onChange={(e) => setQuizDraft((current) => ({
+                            ...current,
+                            questions: current.questions.map((item, index) => index === questionIndex
+                              ? { ...item, prompt: e.target.value }
+                              : item),
+                          }))}
+                        />
+                      </label>
+                      <div className="quiz-choice-builder">
+                        {question.choices.map((choice, choiceIndex) => (
+                          <label key={choiceIndex}>
+                            <span>Choice {choiceIndex + 1}</span>
+                            <input
+                              type="text"
+                              maxLength={250}
+                              value={choice}
+                              onChange={(event) => setQuizDraft((current) => ({
+                                ...current,
+                                questions: current.questions.map((item, index) => index === questionIndex
+                                  ? { ...item, choices: item.choices.map((value, optionIndex) => optionIndex === choiceIndex ? event.target.value : value) }
+                                  : item),
+                              }))}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      <label>
+                        Correct choice
+                        <select
+                          value={question.correct_index}
+                          onChange={(event) => setQuizDraft((current) => ({
+                            ...current,
+                            questions: current.questions.map((item, index) => index === questionIndex
+                              ? { ...item, correct_index: Number(event.target.value) }
+                              : item),
+                          }))}
+                        >
+                          {question.choices.map((_, choiceIndex) => (
+                            <option key={choiceIndex} value={choiceIndex}>
+                              Choice {choiceIndex + 1}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="lesson-form-actions">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={question.choices.length >= 6}
+                          onClick={() => setQuizDraft((current) => ({
+                            ...current,
+                            questions: current.questions.map((item, index) => index === questionIndex
+                              ? { ...item, choices: [...item.choices, ''] }
+                              : item),
+                          }))}
+                        >
+                          Add choice
+                        </Button>
+                        {question.choices.length > 2 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setQuizDraft((current) => ({
+                              ...current,
+                              questions: current.questions.map((item, index) => index === questionIndex
+                                ? { ...item, choices: item.choices.slice(0, -1), correct_index: Math.min(item.correct_index, item.choices.length - 2) }
+                                : item),
+                            }))}
+                          >
+                            Remove last choice
+                          </Button>
+                        )}
+                        {quizDraft.questions.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setQuizDraft((current) => ({
+                              ...current,
+                              questions: current.questions.filter((_, index) => index !== questionIndex),
+                            }))}
+                          >
+                            Remove question
+                          </Button>
+                        )}
+                      </div>
+                      <label className="full-width">
+                        Feedback after submission (optional)
+                        <textarea
+                          rows={2}
+                          maxLength={1000}
+                          value={question.explanation}
+                          onChange={(event) => setQuizDraft((current) => ({
+                            ...current,
+                            questions: current.questions.map((item, index) => index === questionIndex
+                              ? { ...item, explanation: event.target.value }
+                              : item),
+                          }))}
+                        />
+                      </label>
+                    </fieldset>
+                  ))}
+                  <div className="lesson-form-actions">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={quizDraft.questions.length >= 20}
+                      onClick={() => setQuizDraft((current) => ({
+                        ...current,
+                        questions: [...current.questions, emptyQuizQuestion()],
+                      }))}
+                    >
+                      Add question
+                    </Button>
+                    <button type="submit" className="primary-button" disabled={savingQuiz || modules.length === 0}>
+                      {savingQuiz ? 'Publishing…' : 'Publish quiz'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+              <div className="managed-lessons">
+                {modules.map((module) => {
+                  const moduleQuizzes = quizzes.filter((quiz) => quiz.module_id === module.id)
+                  if (moduleQuizzes.length === 0) return null
+                  return (
+                    <section key={module.id} className="managed-course">
+                      <h3>{module.title}</h3>
+                      {moduleQuizzes.map((quiz) => (
+                        <article key={quiz.id} className="managed-lesson">
+                          <div>
+                            <span className="lesson-status">?</span>
+                            <div>
+                              <h4>{quiz.is_pop_quiz ? 'Pop-up quiz · ' : ''}{quiz.title}</h4>
+                              <p>{quiz.questions.length} questions · {quiz.max_attempts} attempts per student</p>
+                            </div>
+                          </div>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => handleDeleteQuiz(quiz)}>
+                            Delete
+                          </Button>
+                        </article>
+                      ))}
+                    </section>
+                  )
+                })}
+              </div>
+            </Card>
+          </section>
+        </TabPanel>
+
+        <TabPanel value="classes">
+          <Card hoverable className="class-card">
+            <div className="card-header">
+              <div>
+                <p className="eyebrow">Live classes</p>
+                <h3>Schedule a class</h3>
+              </div>
+            </div>
+            <form className="form-grid" onSubmit={handleCreateClass}>
+              <label>
+                Class or memo title
+                <input
+                  type="text"
+                  maxLength={200}
+                  required
+                  value={classDraft.title}
+                  onChange={(e) => setClassDraft({ ...classDraft, title: e.target.value })}
+                  placeholder="Weekly live class: network defense"
+                />
+              </label>
+              <label>
+                Microsoft Teams meeting link (optional)
+                <input
+                  type="url"
+                  value={classDraft.teams_url}
+                  onChange={(e) => setClassDraft({ ...classDraft, teams_url: e.target.value })}
+                  placeholder="https://teams.microsoft.com/..."
+                />
+              </label>
+              <label>
+                Starts (your local timezone)
+                <input
+                  type="datetime-local"
+                  required
+                  value={classDraft.starts_at}
+                  onChange={(e) => setClassDraft({ ...classDraft, starts_at: e.target.value })}
+                />
+              </label>
+              <label>
+                Ends (your local timezone)
+                <input
+                  type="datetime-local"
+                  required
+                  value={classDraft.ends_at}
+                  onChange={(e) => setClassDraft({ ...classDraft, ends_at: e.target.value })}
+                />
+              </label>
+              <label className="full-width">
+                Class details or memo
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={classDraft.description}
+                  onChange={(e) => setClassDraft({ ...classDraft, description: e.target.value })}
+                  placeholder="Add topics, preparation instructions, or an announcement."
+                />
+              </label>
+              <button type="submit" className="primary-button" disabled={savingClass}>
+                {savingClass ? 'Scheduling…' : 'Schedule and notify students'}
+              </button>
+            </form>
+            <div className="memo-composer">
+              <h3>Send a memo without a class time</h3>
+              <form className="form-grid" onSubmit={handleSendMemo}>
+                <label>
+                  Memo title
+                  <input
+                    type="text"
+                    required
+                    maxLength={200}
+                    value={memoDraft.title}
+                    onChange={(e) => setMemoDraft({ ...memoDraft, title: e.target.value })}
+                  />
+                </label>
+                <label className="full-width">
+                  Message for students
+                  <textarea
+                    rows={4}
+                    required
+                    maxLength={5000}
+                    value={memoDraft.body}
+                    onChange={(e) => setMemoDraft({ ...memoDraft, body: e.target.value })}
+                  />
+                </label>
+                <button type="submit" className="secondary-button" disabled={sendingMemo}>
+                  {sendingMemo ? 'Sending…' : 'Send memo to students'}
+                </button>
+              </form>
+            </div>
+            <div className="managed-lessons class-session-list">
+              {classSessions.map((session) => (
+                <article key={session.id} className="managed-lesson">
+                  <div>
+                    <span className="lesson-status">◷</span>
+                    <div>
+                      <h4>{session.title}</h4>
+                      <p>{new Date(session.starts_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
+                    </div>
+                  </div>
+                  {session.teams_url && (
+                    <a href={session.teams_url} target="_blank" rel="noreferrer" className="join-btn">Teams link ↗</a>
+                  )}
+                </article>
+              ))}
+            </div>
+          </Card>
+        </TabPanel>
+
+        <TabPanel value="announcements">
+          <Card hoverable className="announcement-card">
+            <div className="card-header">
+              <div>
+                <p className="eyebrow">Academy communications</p>
+                <h3>Send an email</h3>
+              </div>
+              <span className="email-plan-note">Sendliberty Pro batch delivery</span>
+            </div>
+            <form className="form-grid" onSubmit={handleSendAnnouncement}>
+              <fieldset className="full-width recipient-list">
+                <legend>Recipients</legend>
+                <div className="recipient-options">
+                  {recipients.map((recipient) => (
+                    <label key={recipient.id} className="recipient-option">
                       <input
-                        type="text"
-                        maxLength={250}
-                        value={choice}
-                        onChange={(event) => setQuizDraft((current) => ({
-                          ...current,
-                          questions: current.questions.map((item, index) => index === questionIndex
-                            ? { ...item, choices: item.choices.map((value, optionIndex) => optionIndex === choiceIndex ? event.target.value : value) }
-                            : item),
-                        }))}
+                        type="checkbox"
+                        checked={selectedRecipients.includes(recipient.id)}
+                        onChange={(event) => setSelectedRecipients((current) => event.target.checked
+                          ? [...current, recipient.id]
+                          : current.filter((id) => id !== recipient.id))}
                       />
+                      <span>
+                        <strong>{recipient.username || `Learner #${recipient.id.slice(0, 6)}`}</strong>
+                        <small>{recipient.role}</small>
+                      </span>
                     </label>
                   ))}
                 </div>
-                <div className="lesson-form-actions">
-                  <label>
-                    Correct choice
-                    <select
-                      value={question.correct_index}
-                      onChange={(event) => setQuizDraft((current) => ({
-                        ...current,
-                        questions: current.questions.map((item, index) => index === questionIndex
-                          ? { ...item, correct_index: Number(event.target.value) }
-                          : item),
-                      }))}
-                    >
-                      {question.choices.map((_, choiceIndex) => (
-                        <option key={choiceIndex} value={choiceIndex}>Choice {choiceIndex + 1}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    disabled={question.choices.length >= 6}
-                    onClick={() => setQuizDraft((current) => ({
-                      ...current,
-                      questions: current.questions.map((item, index) => index === questionIndex
-                        ? { ...item, choices: [...item.choices, ''] }
-                        : item),
-                    }))}
-                  >
-                    Add choice
-                  </button>
-                  {question.choices.length > 2 && (
-                    <button
-                      type="button"
-                      className="ghost-button"
-                      onClick={() => setQuizDraft((current) => ({
-                        ...current,
-                        questions: current.questions.map((item, index) => index === questionIndex
-                          ? { ...item, choices: item.choices.slice(0, -1), correct_index: Math.min(item.correct_index, item.choices.length - 2) }
-                          : item),
-                      }))}
-                    >
-                      Remove last choice
-                    </button>
-                  )}
-                  {quizDraft.questions.length > 1 && (
-                    <button
-                      type="button"
-                      className="ghost-button"
-                      onClick={() => setQuizDraft((current) => ({
-                        ...current,
-                        questions: current.questions.filter((_, index) => index !== questionIndex),
-                      }))}
-                    >
-                      Remove question
-                    </button>
-                  )}
-                </div>
-                <label>
-                  Feedback after submission (optional)
-                  <textarea
-                    rows={2}
-                    maxLength={1000}
-                    value={question.explanation}
-                    onChange={(event) => setQuizDraft((current) => ({
-                      ...current,
-                      questions: current.questions.map((item, index) => index === questionIndex
-                        ? { ...item, explanation: event.target.value }
-                        : item),
-                    }))}
-                  />
-                </label>
+                <small>Select registered students or staff to receive this message.</small>
               </fieldset>
-            ))}
-            <div className="lesson-form-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={quizDraft.questions.length >= 20}
-                onClick={() => setQuizDraft((current) => ({
-                  ...current,
-                  questions: [...current.questions, emptyQuizQuestion()],
-                }))}
-              >
-                Add question
+              <label className="full-width">
+                Subject
+                <input
+                  type="text"
+                  maxLength={998}
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  placeholder="A note from TalkCyber360 Academy"
+                />
+              </label>
+              <label className="full-width">
+                Message
+                <textarea
+                  rows={5}
+                  maxLength={15000}
+                  value={emailMessage}
+                  onChange={(e) => setEmailMessage(e.target.value)}
+                  placeholder="Write a short update for your selected recipients."
+                />
+              </label>
+              <button type="submit" className="primary-button" disabled={sendingEmail}>
+                {sendingEmail ? 'Queuing email…' : `Send email${selectedRecipients.length ? ` to ${selectedRecipients.length}` : ''}`}
               </button>
-              <button type="submit" className="primary-button" disabled={savingQuiz || modules.length === 0}>
-                {savingQuiz ? 'Publishing…' : 'Publish quiz'}
-              </button>
-            </div>
-          </div>
-        </form>
-        <div className="managed-lessons">
-          {modules.map((module) => {
-            const moduleQuizzes = quizzes.filter((quiz) => quiz.module_id === module.id)
-            if (moduleQuizzes.length === 0) return null
-            return (
-              <section className="managed-course" key={module.id}>
-                <h3>{module.title}</h3>
-                {moduleQuizzes.map((quiz) => (
-                  <article className="managed-lesson" key={quiz.id}>
-                    <div>
-                      <span className="lesson-status">?</span>
-                      <div>
-                        <h4>{quiz.is_pop_quiz ? 'Pop-up quiz · ' : ''}{quiz.title}</h4>
-                        <p>{quiz.questions.length} questions · {quiz.max_attempts} attempts per student</p>
-                      </div>
-                    </div>
-                    <button type="button" className="ghost-button" onClick={() => handleDeleteQuiz(quiz)}>
-                      Delete
-                    </button>
-                  </article>
-                ))}
-              </section>
-            )
-          })}
-        </div>
-      </section>
+            </form>
+          </Card>
+        </TabPanel>
 
-      <section className="panel">
-        <h2>Create assignment</h2>
-        <form className="form-grid" onSubmit={handleCreateAssignment}>
-          <label>
-            Course
-            <select
-              value={draft.course_id}
-              onChange={(event) => setDraft({ ...draft, course_id: event.target.value })}
-            >
-              <option value="">No course</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.course_code} · {course.course_name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Title
-            <input
-              type="text"
-              value={draft.title}
-              onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-              placeholder="Module 4 case study"
-            />
-          </label>
-
-          <label>
-            Due date
-            <input
-              type="date"
-              value={draft.due_date}
-              onChange={(event) => setDraft({ ...draft, due_date: event.target.value })}
-            />
-          </label>
-
-          <label className="full-width">
-            Description
-            <textarea
-              value={draft.description}
-              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
-              rows={4}
-              placeholder="Describe the assignment objective and requirements"
-            />
-          </label>
-
-          <button type="submit" className="primary-button" disabled={creating}>
-            {creating ? 'Creating…' : 'Create assignment'}
-          </button>
-        </form>
-      </section>
-
-      <section className="panel class-scheduler">
-        <div className="heading-row compact-row">
-          <div>
-            <p className="eyebrow">Live classes and academy memos</p>
-            <h2>Schedule a class</h2>
-          </div>
-          <span className="self-paced-note">Students get an inbox notice, browser pop-up, and email reminder.</span>
-        </div>
-        <form className="form-grid" onSubmit={handleCreateClass}>
-          <label>
-            Class or memo title
-            <input
-              type="text"
-              maxLength={200}
-              required
-              value={classDraft.title}
-              onChange={(event) => setClassDraft({ ...classDraft, title: event.target.value })}
-              placeholder="Weekly live class: network defense"
-            />
-          </label>
-          <label>
-            Microsoft Teams meeting link (optional)
-            <input
-              type="url"
-              value={classDraft.teams_url}
-              onChange={(event) => setClassDraft({ ...classDraft, teams_url: event.target.value })}
-              placeholder="https://teams.microsoft.com/..."
-            />
-          </label>
-          <label>
-            Starts (your local timezone)
-            <input
-              type="datetime-local"
-              required
-              value={classDraft.starts_at}
-              onChange={(event) => setClassDraft({ ...classDraft, starts_at: event.target.value })}
-            />
-          </label>
-          <label>
-            Ends (your local timezone)
-            <input
-              type="datetime-local"
-              required
-              value={classDraft.ends_at}
-              onChange={(event) => setClassDraft({ ...classDraft, ends_at: event.target.value })}
-            />
-          </label>
-          <label className="full-width">
-            Class details or memo
-            <textarea
-              rows={3}
-              maxLength={2000}
-              value={classDraft.description}
-              onChange={(event) => setClassDraft({ ...classDraft, description: event.target.value })}
-              placeholder="Add topics, preparation instructions, or an announcement."
-            />
-          </label>
-          <button type="submit" className="primary-button" disabled={savingClass}>
-            {savingClass ? 'Scheduling…' : 'Schedule and notify students'}
-          </button>
-        </form>
-        <div className="memo-composer">
-          <h3>Send a memo without a class time</h3>
-          <form className="form-grid" onSubmit={handleSendMemo}>
-            <label>
-              Memo title
-              <input
-                type="text"
-                required
-                maxLength={200}
-                value={memoDraft.title}
-                onChange={(event) => setMemoDraft({ ...memoDraft, title: event.target.value })}
-              />
-            </label>
-            <label className="full-width">
-              Message for students
-              <textarea
-                rows={4}
-                required
-                maxLength={5000}
-                value={memoDraft.body}
-                onChange={(event) => setMemoDraft({ ...memoDraft, body: event.target.value })}
-              />
-            </label>
-            <button type="submit" className="secondary-button" disabled={sendingMemo}>
-              {sendingMemo ? 'Sending…' : 'Send memo to students'}
-            </button>
-          </form>
-        </div>
-        <div className="managed-lessons class-session-list">
-          {classSessions.map((session) => (
-            <article className="managed-lesson" key={session.id}>
+        <TabPanel value="submissions">
+          <Card hoverable className="submission-queue-card">
+            <div className="card-header">
               <div>
-                <span className="lesson-status">◷</span>
-                <div>
-                  <h4>{session.title}</h4>
-                  <p>{new Date(session.starts_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
-                </div>
+                <p className="eyebrow">Submissions awaiting review</p>
+                <h3>Submission queue</h3>
               </div>
-              {session.teams_url && (
-                <a className="secondary-button" href={session.teams_url} target="_blank" rel="noreferrer">Teams link ↗</a>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="heading-row compact-row">
-          <div>
-            <p className="eyebrow">Academy communications</p>
-            <h2>Send an email</h2>
-          </div>
-          <span className="email-plan-note">Sendliberty Pro batch delivery</span>
-        </div>
-        <form className="form-grid" onSubmit={handleSendAnnouncement}>
-          <fieldset className="full-width recipient-list">
-            <legend>Recipients</legend>
-            <div className="recipient-options">
-              {recipients.map((recipient) => (
-                <label className="recipient-option" key={recipient.id}>
-                  <input
-                    type="checkbox"
-                    checked={selectedRecipients.includes(recipient.id)}
-                    onChange={(event) => setSelectedRecipients((current) => event.target.checked
-                      ? [...current, recipient.id]
-                      : current.filter((id) => id !== recipient.id))}
-                  />
-                  <span>
-                    {recipient.full_name || recipient.username || recipient.email}
-                    <small>{recipient.role} · {recipient.email}</small>
-                  </span>
-                </label>
-              ))}
+              <div className="filter-row">
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  {statusOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option === 'all' ? 'All statuses' : option}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={assignmentFilter}
+                  onChange={(e) => setAssignmentFilter(e.target.value)}
+                >
+                  <option value="all">All assignments</option>
+                  {assignments.map((assignment) => (
+                    <option key={assignment.id} value={assignment.id}>
+                      {assignment.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <small>Select registered students or staff to receive this message.</small>
-          </fieldset>
-          <label className="full-width">
-            Subject
-            <input
-              type="text"
-              maxLength={998}
-              value={emailSubject}
-              onChange={(event) => setEmailSubject(event.target.value)}
-              placeholder="A note from TalkCyber360 Academy"
-            />
-          </label>
-          <label className="full-width">
-            Message
-            <textarea
-              rows={5}
-              maxLength={15000}
-              value={emailMessage}
-              onChange={(event) => setEmailMessage(event.target.value)}
-              placeholder="Write a short update for your selected recipients."
-            />
-          </label>
-          <button type="submit" className="primary-button" disabled={sendingEmail}>
-            {sendingEmail ? 'Queuing email…' : `Send email${selectedRecipients.length ? ` to ${selectedRecipients.length}` : ''}`}
-          </button>
-        </form>
-      </section>
-
-      {error && <div className="notice error">{error}</div>}
-      {success && <div className="notice success">{success}</div>}
-
-      <section className="panel">
-        <div className="heading-row compact-row">
-          <h2>Submission queue</h2>
-          <div className="filter-row">
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              {statusOptions.map((option) => (
-                <option key={option} value={option}>
-                  {option === 'all' ? 'All statuses' : option}
-                </option>
-              ))}
-            </select>
-
-            <select
-              value={assignmentFilter}
-              onChange={(event) => setAssignmentFilter(event.target.value)}
-            >
-              <option value="all">All assignments</option>
-              {assignments.map((assignment) => (
-                <option key={assignment.id} value={assignment.id}>
-                  {assignment.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Assignment</th>
-                <th>Submitted</th>
-                <th>Status</th>
-                <th>Grade</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSubmissions.length === 0 ? (
-                <tr>
-                  <td colSpan="6" className="empty-state cell-empty">No submissions match this filter.</td>
-                </tr>
-              ) : (
-                filteredSubmissions.map((submission) => {
-                  const assignment = assignments.find((item) => item.id === submission.assignment_id)
-                  return (
-                    <tr key={submission.id}>
-                      <td>
-                        <div className="student-name">{submission.profiles?.full_name || 'Unknown student'}</div>
-                        <small>{submission.profiles?.email || 'No email'}</small>
-                      </td>
-                      <td>{assignment?.title || 'Unknown assignment'}</td>
-                      <td>{formatDate(submission.submitted_at)}</td>
-                      <td>
-                        <span className={`status-badge ${submission.status}`}>
-                          {submission.status === 'pending' ? 'Pending' : 'Graded'}
-                        </span>
-                      </td>
-                      <td>{submission.grade ?? '—'}</td>
-                      <td className="action-cell">
-                        <button type="button" className="secondary-button" onClick={() => openPdf(submission.id)}>
-                          View PDF
-                        </button>
-                        <button type="button" className="primary-button" onClick={() => openGradingPanel(submission)}>
-                          {submission.status === 'graded' ? 'Edit grade' : 'Grade'}
-                        </button>
-                      </td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Assignment</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                    <th>Grade</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSubmissions.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="empty-state cell-empty">No submissions match this filter.</td>
                     </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                  ) : (
+                    filteredSubmissions.map((submission) => {
+                      const assignment = assignments.find((item) => item.id === submission.assignment_id)
+                      return (
+                        <tr key={submission.id}>
+                          <td>
+                            <div className="student-name">{submission.profiles?.username || `Learner #${submission.student_id.slice(0, 6)}`}</div>
+                          </td>
+                          <td>{assignment?.title || 'Unknown assignment'}</td>
+                          <td>{formatDate(submission.submitted_at)}</td>
+                          <td>
+                            <Badge variant={submission.status === 'pending' ? 'warning' : 'success'}>
+                              {submission.status === 'pending' ? 'Pending' : 'Graded'}
+                            </Badge>
+                          </td>
+                          <td>{submission.grade ?? '—'}</td>
+                          <td className="action-cell">
+                            <Button type="button" variant="ghost" size="sm" onClick={() => openPdf(submission.id)}>
+                              View PDF
+                            </Button>
+                            <Button type="button" variant="primary" size="sm" onClick={() => openGradingPanel(submission)}>
+                              {submission.status === 'graded' ? 'Edit grade' : 'Grade'}
+                            </Button>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </TabPanel>
+      </Tabs>
 
       {selectedSubmission && (
-        <div className="modal-overlay" onClick={() => setSelectedSubmission(null)}>
-          <div className="modal-panel grading-modal" onClick={(event) => event.stopPropagation()}>
-            <div className="heading-row compact-row">
-              <h3>Grade submission</h3>
-              <button type="button" className="ghost-button" onClick={() => setSelectedSubmission(null)}>
-                Close
-              </button>
-            </div>
-
-            <div className="grading-layout">
-              <div className="pdf-preview">
-                {pdfUrl ? (
-                  <iframe
-                    src={pdfUrl}
-                    title="Submitted PDF"
-                    loading="lazy"
-                  />
-                ) : (
-                  <p className="empty-state">Loading PDF preview…</p>
-                )}
-              </div>
-
-              <form className="form-grid modal-form" onSubmit={submitGrade}>
-                <label className="full-width">
-                  Grade (0-100)
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    required
-                    value={gradeInput}
-                    onChange={(event) => setGradeInput(event.target.value)}
-                  />
-                </label>
-
-                <label className="full-width">
-                  Feedback
-                  <textarea
-                    rows={7}
-                    value={feedbackInput}
-                    onChange={(event) => setFeedbackInput(event.target.value)}
-                    placeholder="Comment on the submission"
-                  />
-                </label>
-
-                <div className="modal-actions">
-                  <button type="button" className="secondary-button" onClick={() => openPdf(selectedSubmission.id)}>
-                    Open PDF
-                  </button>
-                  <button type="submit" className="primary-button" disabled={grading}>
-                    {grading ? 'Saving…' : 'Save grade'}
-                  </button>
-                </div>
-              </form>
-            </div>
+        <Modal open={true} onOpenChange={(open) => { if (!open) setSelectedSubmission(null) }}>
+          <div className="modal-header">
+            <h3>Grade submission</h3>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedSubmission(null)}>
+              Close
+            </Button>
           </div>
-        </div>
+          <div className="grading-layout">
+            <div className="pdf-preview">
+              {pdfUrl ? (
+                <iframe src={pdfUrl} title="Submitted PDF" loading="lazy" />
+              ) : (
+                <p className="empty-state">Loading PDF preview…</p>
+              )}
+            </div>
+            <form className="form-grid modal-form" onSubmit={submitGrade}>
+              <label className="full-width">
+                Grade (0-100)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  value={gradeInput}
+                  onChange={(e) => setGradeInput(e.target.value)}
+                />
+              </label>
+              <label className="full-width">
+                Feedback
+                <textarea
+                  rows={7}
+                  value={feedbackInput}
+                  onChange={(e) => setFeedbackInput(e.target.value)}
+                  placeholder="Comment on the submission"
+                />
+              </label>
+              <div className="modal-actions">
+                <Button type="button" variant="ghost" size="sm" onClick={() => openPdf(selectedSubmission.id)}>
+                  Open PDF
+                </Button>
+                <button type="submit" className="primary-button" disabled={grading}>
+                  {grading ? 'Saving…' : 'Save grade'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </Modal>
       )}
     </div>
   )
