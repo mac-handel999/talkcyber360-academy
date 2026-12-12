@@ -635,15 +635,97 @@
 
 /* ---- App shell ---- */
 .app-shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+/* Fixed sidebar — desktop icon rail / full; mobile off-screen drawer */
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sidebar-width);
+  max-width: var(--sidebar-width);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  z-index: var(--z-modal);
+  transform: translateX(0);
+  transition: transform var(--transition-slow), width var(--transition-normal);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Desktop: collapsed sidebar becomes an icon rail */
+@media (min-width: 1024px) {
+  .sidebar--collapsed {
+    width: var(--sidebar-rail-width);
+    max-width: var(--sidebar-rail-width);
+  }
+  .sidebar--collapsed .sidebar-nav-label,
+  .sidebar--collapsed .sidebar-user-copy {
+    display: none;
+  }
+  .sidebar--collapsed .sidebar-brand img {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    object-position: left center;
+  }
+  .app-shell--rail .shell-body {
+    padding-left: var(--sidebar-rail-width);
+  }
+}
+
+/* Mobile: sidebar hidden off-screen unless the drawer is open */
+@media (max-width: 1023px) {
+  .sidebar {
+    transform: translateX(-100%);
+    pointer-events: none;
+  }
+  .sidebar.sidebar--open {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+}
+
+/* Mobile drawer overlay — only rendered while open (JS), dims but does not blur */
+.shell-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.35);
+  backdrop-filter: none;
+  z-index: var(--z-overlay);
+  pointer-events: auto;
+  animation: overlay-in var(--transition-normal);
 }
 
 .shell-body {
   display: flex;
-  flex: 1;
-  overflow: hidden;
+  flex-direction: column;
+  min-height: 100vh;
+  padding-left: var(--sidebar-width);
+  overflow-y: auto;
+}
+
+@media (max-width: 1023px) {
+  .shell-body {
+    padding-left: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell-body.shell-body--collapsed {
+    padding-left: var(--sidebar-rail-width);
+  }
 }
 
 .topbar {
@@ -659,6 +741,26 @@
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   flex-wrap: nowrap;
+}
+
+.shell-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0;
+  flex-shrink: 0;
+}
+.shell-menu-toggle:hover {
+  background: var(--border-hover);
 }
 
 .topbar-left {
@@ -707,9 +809,66 @@
 
 .main-content {
   flex: 1;
-  overflow-y: auto;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  min-width: 0;
+  min-height: 0;
   padding: var(--space-5);
   background: var(--page-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.topbar-username {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .topbar-username,
+  .breadcrumb {
+    display: none;
+  }
+}
+
+/* ---- Load error ---- */
+.load-error {
+  width: 100%;
+  max-width: 560px;
+  margin: var(--space-8) auto;
+  text-align: center;
+}
+.load-error__icon {
+  margin: 0 0 var(--space-2);
+  font-size: 2rem;
+  color: var(--danger);
+}
+.load-error h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--text-primary);
+}
+.load-error__message {
+  margin: 0 0 var(--space-5);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+/* ---- Auth illustration ---- */
+.auth-illustration img {
+  z-index: 1;
+  width: min(100%, 430px);
+  height: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+.auth-art-footer {
+  color: var(--text-secondary);
 }
 
 @media (max-width: 768px) {

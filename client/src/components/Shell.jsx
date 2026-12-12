@@ -14,6 +14,8 @@ import {
   StatTile,
 } from './ui'
 import { userAvatarColor, userInitials } from '../lib/avatar'
+import { profileDisplayName } from '../lib/displayName'
+import ErrorBoundary from './ErrorBoundary'
 
 const SIDEBAR_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: '◈' },
@@ -38,7 +40,7 @@ export default function Shell({ children }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(window.innerWidth < 768)
+  const [collapsed, setCollapsed] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notifications, setNotifications] = useState([])
@@ -50,20 +52,22 @@ export default function Shell({ children }) {
     return role === 'instructor_admin' || role === 'instructor' || role === 'admin'
   }, [profile?.role])
 
-  const avatarInitials = useMemo(() => userInitials(profile?.username || '?'), [profile?.username])
-  const avatarColor = useMemo(() => userAvatarColor(profile?.username || ''), [profile?.username])
+  const displayName = useMemo(() => profileDisplayName(profile), [profile])
 
-  const displayName = useMemo(() => {
-    if (!profile) return 'Learner'
-    const full = profile.full_name || ''
-    return full.split(' ')[0] || profile.username || 'Learner'
-  }, [profile])
+  const avatarInitials = useMemo(() => userInitials(displayName), [displayName])
+  const avatarColor = useMemo(() => userAvatarColor(displayName), [displayName])
 
   useEffect(() => {
-    const handleResize = () => setCollapsed(window.innerWidth < 768)
+    const handleResize = () => setSidebarOpen(false)
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
+
+  // Close the mobile drawer when navigating
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSidebarOpen(false), 0)
+    return () => window.clearTimeout(timer)
+  }, [location.pathname])
 
   async function loadNotifications() {
     if (!user) return
@@ -96,6 +100,18 @@ export default function Shell({ children }) {
     if (isStaff) return [...base, ...STAFF_ITEMS.map((item) => ({ ...item, active: activeKey === item.key }))]
     return base
   }, [activeKey, isStaff])
+
+  const handleMenu = () => {
+    if (window.innerWidth >= 1024) {
+      setCollapsed((c) => !c)
+    } else {
+      setSidebarOpen((o) => !o)
+    }
+  }
+
+  const handleOverlayKeyDown = (e) => {
+    if (e.key === 'Escape') setSidebarOpen(false)
+  }
 
   const userMenuItems = (
     <div style={{ padding: 12 }}>
@@ -189,8 +205,28 @@ export default function Shell({ children }) {
   }
 
   return (
-    <div className="app-shell">
-      <Drawer open={sidebarOpen} onOpenChange={setSidebarOpen} side="left">
+    <div className={`app-shell${collapsed ? ' app-shell--rail' : ''}`}>
+      {/* Mobile drawer overlay — only in the DOM when open and below 1024px */}
+      {sidebarOpen && window.innerWidth < 1024 && (
+        <div
+          className="shell-overlay"
+          onClick={() => setSidebarOpen(false)}
+          onKeyDown={handleOverlayKeyDown}
+          role="presentation"
+          tabIndex={-1}
+        />
+      )}
+
+      {/* Sidebar — fixed icon rail/full on desktop, off-screen drawer on mobile */}
+      <aside
+        className={[
+          'sidebar',
+          collapsed ? 'sidebar--collapsed' : '',
+          sidebarOpen && window.innerWidth < 1024 ? 'sidebar--open' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
@@ -204,40 +240,38 @@ export default function Shell({ children }) {
                 variant={item.active ? 'primary' : 'ghost'}
                 size="sm"
                 fullWidth
-                onClick={() => { navigate(item.href); setSidebarOpen(false) }}
+                onClick={() => { navigate(item.href); setSidebarOpen(false); setCollapsed(false) }}
                 style={{ justifyContent: 'flex-start', textAlign: 'left' }}
               >
                 <span style={{ marginRight: 8, opacity: 0.8 }}>{item.icon}</span>
-                {item.label}
+                <span className="sidebar-nav-label">{item.label}</span>
               </Button>
             ))}
           </nav>
           <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
             <Avatar src="" alt={displayName} size="md" status={true} className="sidebar-avatar" />
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="sidebar-user-copy" style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {profile?.username || 'Learner'}
+                {displayName}
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{profile?.role || 'student'}</div>
             </div>
           </div>
         </div>
-      </Drawer>
+      </aside>
 
-      <div className="shell-body">
+      <div className={`shell-body ${collapsed ? 'shell-body--collapsed' : ''}`}>
         <header className="topbar">
           <div className="topbar-left">
-            {!collapsed && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setSidebarOpen(true)}
-                aria-label="Open navigation"
-              >
-                ☰
-              </Button>
-            )}
+            <button
+              type="button"
+              className="shell-menu-toggle"
+              onClick={handleMenu}
+              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+              aria-expanded={!collapsed}
+            >
+              ☰
+            </button>
             <div className="breadcrumb">
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
                 {location.pathname.split('/').filter(Boolean).pop() || 'home'}
@@ -313,7 +347,7 @@ export default function Shell({ children }) {
                 aria-expanded={userMenuOpen}
               >
                 <Avatar src="" alt={displayName} size="sm" status={true} className="header-avatar" />
-                <span style={{ marginLeft: 6, fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>{profile?.username || 'User'}</span>
+                <span className="topbar-username" style={{ marginLeft: 6, fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>{displayName}</span>
               </Button>
               <Dropdown open={userMenuOpen} onOpenChange={setUserMenuOpen} align="right">
                 {userMenuItems}
@@ -322,7 +356,9 @@ export default function Shell({ children }) {
           </div>
         </header>
 
-        <main className="main-content">{children}</main>
+        <main className="main-content">
+          <ErrorBoundary key={location.pathname}>{children}</ErrorBoundary>
+        </main>
 
         {notificationsPanel}
       </div>
