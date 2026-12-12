@@ -13,6 +13,38 @@ const IMAGE_SIGNATURES = {
   'image/jpeg': Buffer.from([0xff, 0xd8, 0xff]),
 }
 
+// Course-pack columns (see supabase/migrations/001_course_pack_columns.sql).
+// If a database has not applied that migration yet, reads retry with the
+// pre-pack select list and rows are backfilled with safe defaults, so the
+// dashboard keeps working instead of failing on a missing column.
+function isMissingColumnError(error) {
+  if (!error) return false
+  const message = `${error.code || ''} ${error.message || ''}`
+  return /42703|column .* does not exist|Could not find the .* column/i.test(message)
+}
+
+async function withColumnFallback(queryFactory) {
+  const first = await queryFactory(false)
+  if (!first.error || !isMissingColumnError(first.error)) return first
+  return queryFactory(true)
+}
+
+const COURSE_SELECT_FULL = 'id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, certificate_title, reference_links, created_at'
+const COURSE_SELECT_BASE = 'id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, created_at'
+const withCourseDefaults = (row) => (row ? { certificate_title: null, reference_links: [], ...row } : row)
+
+const MODULE_SELECT_FULL = 'id, course_id, title, description, sort_order, badge_name, badge_description, badge_points, created_at'
+const MODULE_SELECT_BASE = 'id, course_id, title, description, sort_order, created_at'
+const withModuleDefaults = (row) => ({ badge_name: null, badge_description: null, badge_points: 100, ...row })
+
+const QUIZ_SELECT_FULL = 'id, module_id, title, description, is_pop_quiz, max_attempts, pass_percent, created_at'
+const QUIZ_SELECT_BASE = 'id, module_id, title, description, is_pop_quiz, max_attempts, created_at'
+const withQuizDefaults = (row) => ({ pass_percent: 70, ...row })
+
+const LESSON_SELECT_FULL = 'id, course_id, module_id, title, content, resource_url, image_path, image_alt, objectives, key_terms, illustration_svg, estimated_minutes, sort_order, created_at'
+const LESSON_SELECT_BASE = 'id, course_id, module_id, title, content, resource_url, image_path, image_alt, sort_order, created_at'
+const withLessonDefaults = (row) => ({ objectives: [], key_terms: [], illustration_svg: null, estimated_minutes: null, ...row })
+
 function isValidResourceUrl(value) {
   if (value === null || value === '') return true
   if (typeof value !== 'string' || value.length > 2048) return false
@@ -255,31 +287,12 @@ async function removeModuleImage(supabase, imagePath) {
 
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const { data, error } = await req.supabase
+    const { data, error } = await withColumnFallback((fallback) => req.supabase
       .from('courses')
-      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, certificate_title, reference_links, created_at')
-      .order('course_name')
+      .select(fallback ? COURSE_SELECT_BASE : COURSE_SELECT_FULL)
+      .order('course_name'))
     if (error) return next(error)
-    return res.json(data)
-  } catch (error) {
-    return next(error)
-  }
-})
-
-router.get('/:courseId', requireAuth, async (req, res, next) => {
-  try {
-    const { courseId } = req.params
-    if (!UUID_PATTERN.test(courseId)) {
-      return res.status(400).json({ error: 'A valid course id is required.' })
-    }
-    const { data, error } = await req.supabase
-      .from('courses')
-      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, certificate_title, reference_links, created_at')
-      .eq('id', courseId)
-      .maybeSingle()
-    if (error) return next(error)
-    if (!data) return res.status(404).json({ error: 'Course not found.' })
-    return res.json(data)
+    return res.json((data || []).map(withCourseDefaults))
   } catch (error) {
     return next(error)
   }
@@ -404,13 +417,13 @@ router.delete('/plans/:planId', requireAuth, requireStaff, async (req, res, next
 
 router.get('/modules', requireAuth, async (req, res, next) => {
   try {
-    const { data, error } = await req.supabase
+    const { data, error } = await withColumnFallback((fallback) => req.supabase
       .from('course_modules')
-      .select('id, course_id, title, description, sort_order, badge_name, badge_description, badge_points, created_at')
+      .select(fallback ? MODULE_SELECT_BASE : MODULE_SELECT_FULL)
       .order('sort_order')
-      .order('created_at')
+      .order('created_at'))
     if (error) return next(error)
-    return res.json(data)
+    return res.json((data || []).map(withModuleDefaults))
   } catch (error) {
     return next(error)
   }
@@ -418,11 +431,12 @@ router.get('/modules', requireAuth, async (req, res, next) => {
 
 router.get('/quizzes', requireAuth, async (req, res, next) => {
   try {
-    const { data: quizzes, error } = await req.supabase
+    const { data: rawQuizzes, error } = await withColumnFallback((fallback) => req.supabase
       .from('course_quizzes')
-      .select('id, module_id, title, description, is_pop_quiz, max_attempts, pass_percent, created_at')
-      .order('created_at')
+      .select(fallback ? QUIZ_SELECT_BASE : QUIZ_SELECT_FULL)
+      .order('created_at'))
     if (error) return next(error)
+    const quizzes = (rawQuizzes || []).map(withQuizDefaults)
 
     const quizIds = quizzes.map((quiz) => quiz.id)
     if (!quizIds.length) return res.json([])
@@ -575,18 +589,26 @@ router.post('/modules/:moduleId/quizzes', requireAuth, requireStaff, async (req,
     if (moduleError) return next(moduleError)
     if (!module) return res.status(404).json({ error: 'Module not found.' })
 
-    const { data: quiz, error: quizError } = await req.supabase
+    const baseQuizFields = {
+      module_id: moduleId,
+      title: fields.title,
+      description: fields.description,
+      is_pop_quiz: fields.is_pop_quiz,
+      max_attempts: fields.max_attempts,
+    }
+    let { data: quiz, error: quizError } = await req.supabase
       .from('course_quizzes')
-      .insert({
-        module_id: moduleId,
-        title: fields.title,
-        description: fields.description,
-        is_pop_quiz: fields.is_pop_quiz,
-        max_attempts: fields.max_attempts,
-        pass_percent: fields.pass_percent,
-      })
+      .insert({ ...baseQuizFields, pass_percent: fields.pass_percent })
       .select('id, module_id, title, description, is_pop_quiz, max_attempts, pass_percent')
       .single()
+    if (quizError && isMissingColumnError(quizError)) {
+      ;({ data: quiz, error: quizError } = await req.supabase
+        .from('course_quizzes')
+        .insert(baseQuizFields)
+        .select('id, module_id, title, description, is_pop_quiz, max_attempts')
+        .single())
+      if (!quizError && quiz) quiz = withQuizDefaults(quiz)
+    }
     if (quizError) return next(quizError)
 
     const questions = fields.questions.map((question) => ({ ...question, quiz_id: quiz.id }))
@@ -652,12 +674,13 @@ router.delete('/quizzes/:quizId', requireAuth, requireStaff, async (req, res, ne
 
 router.get('/lessons', requireAuth, async (req, res, next) => {
   try {
-    const { data: lessons, error } = await req.supabase
+    const { data: rawLessons, error } = await withColumnFallback((fallback) => req.supabase
       .from('course_lessons')
-      .select('id, course_id, module_id, title, content, resource_url, image_path, image_alt, objectives, key_terms, illustration_svg, estimated_minutes, sort_order, created_at')
+      .select(fallback ? LESSON_SELECT_BASE : LESSON_SELECT_FULL)
       .order('sort_order')
-      .order('created_at')
+      .order('created_at'))
     if (error) return next(error)
+    const lessons = (rawLessons || []).map(withLessonDefaults)
 
     let completedAtByLesson = new Map()
     if (req.profile.role === 'student') {
@@ -681,6 +704,25 @@ router.get('/lessons', requireAuth, async (req, res, next) => {
       ...lesson,
       completed_at: completedAtByLesson.get(lesson.id) || null,
     })))
+  } catch (error) {
+    return next(error)
+  }
+})
+
+router.get('/:courseId', requireAuth, async (req, res, next) => {
+  try {
+    const { courseId } = req.params
+    if (!UUID_PATTERN.test(courseId)) {
+      return res.status(400).json({ error: 'A valid course id is required.' })
+    }
+    const { data, error } = await withColumnFallback((fallback) => req.supabase
+      .from('courses')
+      .select(fallback ? COURSE_SELECT_BASE : COURSE_SELECT_FULL)
+      .eq('id', courseId)
+      .maybeSingle())
+    if (error) return next(error)
+    if (!data) return res.status(404).json({ error: 'Course not found.' })
+    return res.json(withCourseDefaults(data))
   } catch (error) {
     return next(error)
   }
