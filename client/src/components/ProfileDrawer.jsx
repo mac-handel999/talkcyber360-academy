@@ -1,0 +1,114 @@
+/* ==========================================================================
+   TalkCyber360 Academy — ProfileDrawer
+   Slides from the right: avatar + name + Logout, grouped links.
+   Name + role only, never email.
+   ========================================================================== */
+
+import { useCallback, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { SvgIcon } from './ui/icons'
+
+const GROUPS = [
+  {
+    title: 'Dashboard',
+    items: [
+      { label: 'My Learning', href: '/dashboard', icon: 'Compass' },
+    ],
+  },
+  {
+    title: 'Profile',
+    items: [
+      { label: 'Update Profile', href: '/dashboard', icon: 'User' },
+      { label: 'Badges & Certificates', href: '/credentials', icon: 'Award' },
+      { label: 'Learning History', href: '/dashboard', icon: 'BookOpen' },
+      { label: 'Transcript', href: '/dashboard', icon: 'BookOpen' },
+    ],
+  },
+  {
+    title: 'Language',
+    items: [
+      { label: 'English (US)', href: '/dashboard', icon: 'GlobeLang' },
+    ],
+  },
+  {
+    title: 'Support',
+    items: [
+      { label: 'Help', href: '/dashboard', icon: 'Share2' },
+      { label: 'Feedback', href: '/dashboard', icon: 'Share2' },
+    ],
+  },
+]
+
+export default function ProfileDrawer({ open, onOpenChange, profile }) {
+  const navigate = useNavigate()
+  const displayName = (profile && profile.username) || 'Learner'
+  const role = (profile && profile.role) || 'student'
+
+  const close = useCallback(() => onOpenChange(false), [onOpenChange])
+
+  useEffect(() => {
+    const handleKey = (e) => { if (e.key === 'Escape') close() }
+    if (open) window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [open, close])
+
+  if (!open) return null
+
+  const isStaff = role === 'instructor_admin' || role === 'instructor' || role === 'admin'
+
+  return (
+    <>
+      <div
+        className="ui-profile-overlay"
+        onClick={close}
+        onKeyDown={(e) => { if (e.key === 'Escape') close() }}
+        role="presentation"
+        tabIndex={-1}
+      />
+      <div className="ui-profile-drawer" role="dialog" aria-modal="true" aria-label="Profile menu" onClick={(e) => e.stopPropagation()}>
+        <div className="ui-profile__header">
+          <button type="button" className="ui-profile__close" onClick={close} aria-label="Close">
+            <SvgIcon name="X" size={20} stroke={2} />
+          </button>
+          <div className="ui-profile__user">
+            <div className="ui-profile__avatar-wrap">
+              <div className="ui-profile__avatar" aria-hidden="true">
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+            </div>
+            <div className="ui-profile__copy">
+              <div className="ui-profile__name">{displayName}</div>
+              <div className="ui-profile__role">{role.charAt(0).toUpperCase() + role.slice(1)}</div>
+              {isStaff && <span className="ui-profile__badge">Staff</span>}
+            </div>
+          </div>
+          <button type="button" className="ui-profile__signout" onClick={() => { close(); window.location.href = '/dashboard' }}>
+            <SvgIcon name="LogOut" size={16} stroke={2} /> Sign out
+          </button>
+        </div>
+
+        <nav className="ui-profile__nav">
+          {GROUPS.map((group) => (
+            <div key={group.title} className="ui-profile__group">
+              <p className="ui-profile__group-title">{group.title}</p>
+              <ul className="ui-profile__list">
+                {group.items.map((item) => (
+                  <li key={item.label} className="ui-profile__list-item">
+                    <button
+                      type="button"
+                      className="ui-profile__list-link"
+                      onClick={() => { close(); navigate(item.href) }}
+                    >
+                      <SvgIcon name={item.icon} size={16} stroke={2} />
+                      <span>{item.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
+    </>
+  )
+}

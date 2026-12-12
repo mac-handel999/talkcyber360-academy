@@ -1,37 +1,50 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../lib/api'
 import {
   Button,
-  Card,
-  Badge,
   Avatar,
   Dropdown,
   DropdownItem,
   Drawer,
-  Skeleton,
-  StatTile,
+  SvgIcon,
 } from './ui'
 import { profileDisplayName } from '../lib/displayName'
 import ErrorBoundary from './ErrorBoundary'
+import AnnouncementBanner from '../components/AnnouncementBanner'
+import MegaMenu from '../components/MegaMenu'
+import ProfileDrawer from '../components/ProfileDrawer'
 
 const SIDEBAR_ITEMS = [
-  { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: '◈' },
-  { key: 'courses', label: 'My Courses', href: '/dashboard', icon: '⌘' },
-  { key: 'catalogue', label: 'Course Catalogue', href: '/courses', icon: '☰' },
-  { key: 'quizzes', label: 'Quizzes', href: '/dashboard', icon: '⟁' },
-        { key: 'badges', label: 'Badges & Certificates', href: '/credentials', icon: '✦' },
-  { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: '★' },
-  { key: 'schedule', label: 'Schedule', href: '/dashboard', icon: '⟳' },
-  { key: 'inbox', label: 'Inbox', href: '/dashboard', icon: '✉' },
+  { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'LayoutDashboard' },
+  { key: 'courses', label: 'My Courses', href: '/dashboard', icon: 'LayoutList' },
+  { key: 'catalogue', label: 'Course Catalogue', href: '/courses', icon: 'BookOpen' },
+  { key: 'quizzes', label: 'Quizzes', href: '/dashboard', icon: 'Target' },
+  { key: 'badges', label: 'Badges & Certificates', href: '/credentials', icon: 'Award' },
+  { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: 'TrendingUp' },
+  { key: 'schedule', label: 'Schedule', href: '/dashboard', icon: 'Compass' },
+  { key: 'inbox', label: 'Inbox', href: '/dashboard', icon: 'Mail' },
 ]
 
 const STAFF_ITEMS = [
-  { key: 'manage-courses', label: 'Manage Courses', href: '/instructor', icon: '⚙' },
-  { key: 'submissions', label: 'Submissions & Grading', href: '/instructor', icon: '📄' },
-  { key: 'approvals', label: 'Approvals', href: '/instructor', icon: '✅' },
-  { key: 'announcements', label: 'Announcements', href: '/instructor', icon: '📢' },
+  { key: 'manage-courses', label: 'Manage Courses', href: '/instructor', icon: 'Settings' },
+  { key: 'submissions', label: 'Submissions & Grading', href: '/instructor', icon: 'FileText' },
+  { key: 'approvals', label: 'Approvals', href: '/instructor', icon: 'ShieldCheck' },
+  { key: 'announcements', label: 'Announcements', href: '/instructor', icon: 'Megaphone' },
+]
+
+const SCOPES = [
+  { label: 'All', value: 'all' },
+  { label: 'Courses', value: 'courses' },
+  { label: 'Lessons', value: 'lessons' },
+  { label: 'Quizzes', value: 'quizzes' },
+]
+
+const LANGUAGES = [
+  { label: 'English', value: 'en' },
+  { label: 'Español', value: 'es' },
+  { label: 'Français', value: 'fr' },
 ]
 
 export default function Shell({ children }) {
@@ -40,11 +53,14 @@ export default function Shell({ children }) {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
+  const [megaOpen, setMegaOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifLoading, setNotifLoading] = useState(false)
+  const [searchScope, setSearchScope] = useState('all')
+  const [language, setLanguage] = useState('en')
 
   const isStaff = useMemo(() => {
     const role = profile?.role
@@ -53,17 +69,45 @@ export default function Shell({ children }) {
 
   const displayName = useMemo(() => profileDisplayName(profile), [profile])
 
+  const closeAllOverlays = useCallback(() => {
+    setMegaOpen(false)
+    setProfileOpen(false)
+    setNotificationsOpen(false)
+  }, [])
+
+  const openMega = useCallback(() => {
+    closeAllOverlays()
+    setMegaOpen(true)
+  }, [closeAllOverlays])
+
+  const openProfile = useCallback(() => {
+    closeAllOverlays()
+    setProfileOpen(true)
+  }, [closeAllOverlays])
+
+  const openNotifications = useCallback(() => {
+    closeAllOverlays()
+    setNotificationsOpen(true)
+  }, [closeAllOverlays])
+
   useEffect(() => {
     const handleResize = () => setSidebarOpen(false)
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
-  // Close the mobile drawer when navigating
   useEffect(() => {
     const timer = window.setTimeout(() => setSidebarOpen(false), 0)
     return () => window.clearTimeout(timer)
   }, [location.pathname])
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Escape') closeAllOverlays()
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [closeAllOverlays])
 
   async function loadNotifications() {
     if (!user) return
@@ -105,17 +149,13 @@ export default function Shell({ children }) {
     }
   }
 
-  const handleOverlayKeyDown = (e) => {
-    if (e.key === 'Escape') setSidebarOpen(false)
-  }
-
   const userMenuItems = (
     <div style={{ padding: 12 }}>
-      <DropdownItem onClick={() => navigate('/dashboard')}>My Dashboard</DropdownItem>
-      {isStaff && <DropdownItem onClick={() => navigate('/instructor')}>Instructor Portal</DropdownItem>}
-      <DropdownItem onClick={() => navigate('/leaderboard')}>Leaderboard</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/dashboard') }}>My Dashboard</DropdownItem>
+      {isStaff && <DropdownItem onClick={() => { closeAllOverlays(); navigate('/instructor') }}>Instructor Portal</DropdownItem>}
+      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/leaderboard') }}>Leaderboard</DropdownItem>
       <div style={{ height: 1, background: 'var(--border)', margin: '8px 0' }} />
-      <DropdownItem onClick={() => signOut()}>Sign out</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); signOut() }}>Sign out</DropdownItem>
     </div>
   )
 
@@ -135,20 +175,11 @@ export default function Shell({ children }) {
             <button
               key={item.id}
               type="button"
-              onClick={() => {
-                setNotificationsOpen(false)
-                navigate(item.link || '/dashboard')
-              }}
+              onClick={() => { setNotificationsOpen(false); navigate(item.link || '/dashboard') }}
               style={{
-                display: 'flex',
-                alignItems: 'start',
-                gap: 8,
-                padding: 10,
-                border: 'none',
-                background: item.read_at ? 'transparent' : 'rgba(0, 229, 238, 0.06)',
-                borderRadius: 8,
-                cursor: 'pointer',
-                textAlign: 'left',
+                display: 'flex', alignItems: 'start', gap: 8, padding: 10, border: 'none',
+                background: item.read_at ? 'transparent' : 'rgba(0, 229, 238, 0.06)', borderRadius: 8,
+                cursor: 'pointer', textAlign: 'left',
               }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -163,31 +194,14 @@ export default function Shell({ children }) {
         </div>
       )}
       <div style={{ padding: 12, borderTop: '1px solid var(--border)', marginTop: 8, display: 'flex', gap: 8 }}>
-        <Button variant="ghost" size="sm" onClick={() => setNotificationsOpen(false)} fullWidth>
+        <Button variant="ghost" size="sm" onClick={() => { setNotificationsOpen(false); apiFetch('/academy/notifications/read-all', { method: 'POST' }).catch(() => {}) }} fullWidth>
           Mark all read
         </Button>
-        <button
-          type="button"
-          style={{
-            flex: 1,
-            padding: '8px 10px',
-            border: '1px solid var(--border)',
-            borderRadius: 8,
-            background: 'transparent',
-            color: 'var(--text-secondary)',
-            fontSize: '0.82rem',
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
-          onClick={() => {
-            // Browser notification permission toggle moved here
-            if ('Notification' in window) {
-              Notification.requestPermission()
-            }
-          }}
-        >
-          Enable browser pop-ups
-        </button>
+        <Link to="/dashboard" style={{ textDecoration: 'none' }}>
+          <button type="button" style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.82rem', cursor: 'pointer', textAlign: 'left' }}>
+            Go to Inbox
+          </button>
+        </Link>
       </div>
     </Drawer>
   )
@@ -202,12 +216,14 @@ export default function Shell({ children }) {
 
   return (
     <div className={`app-shell${collapsed ? ' app-shell--rail' : ''}`}>
-      {/* Mobile drawer overlay — only in the DOM when open and below 1024px */}
+      <AnnouncementBanner />
+
+      {/* Mobile sidebar overlay — only while open and below 1024px */}
       {sidebarOpen && window.innerWidth < 1024 && (
         <div
           className="shell-overlay"
           onClick={() => setSidebarOpen(false)}
-          onKeyDown={handleOverlayKeyDown}
+          onKeyDown={(e) => { if (e.key === 'Escape') setSidebarOpen(false) }}
           role="presentation"
           tabIndex={-1}
         />
@@ -219,9 +235,7 @@ export default function Shell({ children }) {
           'sidebar',
           collapsed ? 'sidebar--collapsed' : '',
           sidebarOpen && window.innerWidth < 1024 ? 'sidebar--open' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        ].filter(Boolean).join(' ')}
       >
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -230,19 +244,21 @@ export default function Shell({ children }) {
             </Link>
           </div>
           <nav style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-            {navItems.map((item) => (
-              <Button
-                key={item.key}
-                variant={item.active ? 'primary' : 'ghost'}
-                size="sm"
-                fullWidth
-                onClick={() => { navigate(item.href); setSidebarOpen(false); setCollapsed(false) }}
-                style={{ justifyContent: 'flex-start', textAlign: 'left' }}
-              >
-                <span style={{ marginRight: 8, opacity: 0.8 }}>{item.icon}</span>
-                <span className="sidebar-nav-label">{item.label}</span>
-              </Button>
-            ))}
+            {navItems.map((item) => {
+              return (
+                <Button
+                  key={item.key}
+                  variant={item.active ? 'primary' : 'ghost'}
+                  size="sm"
+                  fullWidth
+                  onClick={() => { navigate(item.href); setSidebarOpen(false); setCollapsed(false) }}
+                  style={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                >
+                  <SvgIcon name={item.icon} size={20} stroke={1.5} style={{ marginRight: 8, opacity: 0.85 }} />
+                  <span className="sidebar-nav-label">{item.label}</span>
+                </Button>
+              )
+            })}
           </nav>
           <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
             <Avatar src="" alt={displayName} size="md" status={true} className="sidebar-avatar" />
@@ -266,89 +282,117 @@ export default function Shell({ children }) {
               aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
               aria-expanded={!collapsed}
             >
-              ☰
+              <SvgIcon name="Menu" size={20} stroke={1.5} />
             </button>
-            <div className="breadcrumb">
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                {location.pathname.split('/').filter(Boolean).pop() || 'home'}
-              </span>
-            </div>
+            <Link to="/" className="topbar-brand" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, marginRight: 16 }}>
+              <img src="/assets/talkcyber360-wordmark.png" alt="TalkCyber360 Academy" style={{ height: 28, width: 'auto' }} />
+              <span className="topbar-brand-text">TalkCyber360</span>
+            </Link>
+            <Button type="button" variant="outline" size="sm" onClick={openMega} aria-expanded={megaOpen} aria-haspopup="true">
+              <SvgIcon name="Menu" size={16} stroke={2} style={{ marginRight: 6 }} /> Explore
+            </Button>
           </div>
 
           <div className="topbar-center">
-            <div style={{ position: 'relative', maxWidth: 420, width: '100%' }}>
+            <div style={{ position: 'relative', maxWidth: 460, width: '100%', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <select
+                value={searchScope}
+                onChange={(e) => setSearchScope(e.target.value)}
+                className="search-scope"
+                aria-label="Search scope"
+              >
+                {SCOPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
               <input
                 type="search"
                 placeholder="Search courses, lessons, quizzes…"
                 className="search-input"
                 spellCheck={false}
               />
-              <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }}>🔍</span>
+              <SvgIcon name="Search" size={16} stroke={1.5} style={{ position: 'absolute', left: 70, color: 'var(--text-muted)' }} />
             </div>
           </div>
 
           <div className="topbar-right">
+            <a href="/dashboard" className="topbar-tab" style={{ textDecoration: 'none', color: 'var(--text-secondary)' }}>
+              My Learning
+            </a>
+
+            <div className="topbar-lang" style={{ display: 'flex', alignItems: 'center', gap: 2, marginRight: 10 }}>
+              <SvgIcon name="GlobeLang" size={16} stroke={1.5} style={{ color: 'var(--text-muted)' }} />
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                aria-label="Language"
+                className="lang-select"
+              >
+                {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              className="topbar-help"
+              onClick={() => navigate('/dashboard')}
+              aria-label="Help"
+              title="Help"
+            >
+              <SvgIcon name="QuestionMark" size={18} stroke={1.5} />
+            </button>
+
             <div
               role="button"
               tabIndex={0}
-              onClick={() => setNotificationsOpen(!notificationsOpen)}
-              onKeyDown={(e) => { if (e.key === 'Enter') setNotificationsOpen(!notificationsOpen) }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 10px',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-                background: 'var(--surface-raised)',
-                color: 'var(--text-primary)',
-                cursor: 'pointer',
-              }}
+              onClick={openNotifications}
+              onKeyDown={(e) => { if (e.key === 'Enter') openNotifications() }}
+              className="topbar-bell"
+              aria-label={unreadCount > 0 ? `${unreadCount} notifications` : 'Notifications'}
+              aria-haspopup="true"
+              aria-expanded={notificationsOpen}
             >
-              <span style={{ fontSize: 1.25 }}>✉</span>
+              <SvgIcon name={unreadCount > 0 ? 'Bell' : 'BellDot'} size={20} stroke={1.5} />
               {unreadCount > 0 && (
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  minWidth: 18,
-                  height: 18,
-                  borderRadius: 9,
-                  background: 'var(--danger)',
-                  color: '#fff',
-                  fontSize: '0.7rem',
-                  fontWeight: 700,
-                }}>
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
+                <span className="topbar-bell-dot" />
               )}
             </div>
-
-            <Button type="button" variant="ghost" size="sm" onClick={() => {
-              const root = document.documentElement
-              const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
-              root.dataset.theme = next
-              localStorage.setItem('academy-theme', next)
-            }} aria-label="Toggle theme">
-              {document.documentElement.dataset.theme === 'dark' ? '☀' : '☾'}
-            </Button>
 
             <div className="user-menu-wrapper" style={{ position: 'relative', display: 'inline-block' }}>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                onClick={openProfile}
                 aria-haspopup="true"
-                aria-expanded={userMenuOpen}
+                aria-expanded={profileOpen}
               >
                 <Avatar src="" alt={displayName} size="sm" status={true} className="header-avatar" />
                 <span className="topbar-username" style={{ marginLeft: 6, fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>{displayName}</span>
+                <span style={{ marginLeft: 4, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{profile?.role || 'student'}</span>
               </Button>
-              <Dropdown open={userMenuOpen} onOpenChange={setUserMenuOpen} align="right">
+              <Dropdown open={profileOpen} onOpenChange={setProfileOpen} align="right">
                 {userMenuItems}
               </Dropdown>
             </div>
+
+            <button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const root = document.documentElement
+                const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
+                root.dataset.theme = next
+                localStorage.setItem('academy-theme', next)
+              }}
+              aria-label={document.documentElement.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title="Toggle theme"
+            >
+              {document.documentElement.dataset.theme === 'dark' ? (
+                <SvgIcon name="Sun" size={18} stroke={1.5} />
+              ) : (
+                <SvgIcon name="Moon" size={18} stroke={1.5} />
+              )}
+            </button>
           </div>
         </header>
 
@@ -358,6 +402,9 @@ export default function Shell({ children }) {
 
         {notificationsPanel}
       </div>
+
+      {megaOpen && <MegaMenu open={megaOpen} onOpenChange={setMegaOpen} />}
+      {profileOpen && <ProfileDrawer open={profileOpen} onOpenChange={setProfileOpen} profile={profile} />}
     </div>
   )
 }
