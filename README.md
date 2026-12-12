@@ -49,6 +49,7 @@ Requirements: Node.js 20.19+ and a Supabase project.
 
 4. In the Supabase SQL Editor, run [`schema.sql`](./schema.sql). It creates/updates the course, quiz, activity, award, points, schedule, notification, Realtime publication, and storage schema. Existing staff roles are migrated to `instructor_admin`; new signups receive the student role.
 5. Run [`seed-courses.sql`](./seed-courses.sql) to publish the ten beginner pathways and their starter modules, lesson notes, and introductory checkpoint quizzes. The seed can be re-run without overwriting existing course content.
+5b. Optionally run [`seed-course-pack.sql`](./seed-course-pack.sql) for the full introductory course pack in [`talkcyber360-course-pack.json`](./talkcyber360-course-pack.json) (regenerate with `node scripts/generate-course-pack-seed.mjs`): Markdown lesson notes, learning objectives, key-term chips, original inline SVG illustrations, checkpoint quizzes, 100-point module badge definitions, and “Further reading” links. It only inserts missing rows and fills empty fields, so run it after `seed-courses.sql` on existing databases, or instead of it on a fresh database. Fields that cannot map (pricing keys, cover-art briefs, video hints) are documented in the seed header; no external videos or third-party images are embedded.
 
 6. Install dependencies and start both the frontend and API:
 

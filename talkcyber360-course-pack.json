@@ -1,0 +1,1064 @@
+{
+  "platform": "TalkCyber360 Academy",
+  "format_version": "1.0",
+  "notes": [
+    "All lesson text is original. Free reference links point to official or open sources; verify each link and licence before publishing.",
+    "Prices live in the pricing config keyed by pricing_key; not duplicated here.",
+    "Module badge = 100 points. Quiz pass mark 70 percent, 3 attempts."
+  ],
+  "courses": [
+    {
+      "code": "TC360-101",
+      "title": "Introduction to Cybersecurity",
+      "level": "Beginner",
+      "guided_hours": 8,
+      "summary": "Build a clear foundation in digital safety: what security protects, how to recognize common risks, and how to respond responsibly.",
+      "pricing_key": "TC360-101",
+      "cover_art_brief": "Shield with a check mark on a circuit-board background (already in the app).",
+      "modules": [
+        {
+          "title": "Welcome to the Cyber World",
+          "summary": "Identify the people, information, devices, and services cybersecurity helps protect.",
+          "badge": { "name": "Cyber Explorer", "description": "Awarded for understanding what cybersecurity protects and the CIA triad.", "points": 100 },
+          "lessons": [
+            {
+              "title": "What Does Cybersecurity Protect?",
+              "minutes": 20,
+              "objectives": ["Explain cybersecurity in your own words", "List four things cybersecurity protects"],
+              "content_markdown": "**Cybersecurity** means protecting people, information, devices and online services from harm. Think of locking your house: you lock the door so that strangers cannot walk in, take your things or disturb your family. Cybersecurity does the same for your digital life.\n\n**What do we protect?**\n- **People**: your safety, privacy and money.\n- **Information**: photos, messages, exam results, bank details.\n- **Devices**: phones, laptops, servers, smart TVs.\n- **Services**: online banking, email, mobile money, your school portal.\n\n**Why it matters.** Banking, learning, shopping and chatting all run on connected systems. When those systems fail or are abused, real people lose money, privacy and time.\n\n**Example.** A student's social media account is taken over and the attacker messages friends asking for emergency money. The harm is not only the lost account. Friends lose money and trust too.",
+              "key_terms": ["asset", "privacy", "cyberspace"],
+              "illustration_brief": "A house with four rooms (people, information, devices, services) wrapped in a shield.",
+              "order": 1
+            },
+            {
+              "title": "The CIA Triad: Three Security Goals",
+              "minutes": 25,
+              "objectives": ["Define confidentiality, integrity and availability", "Match a real incident to the goal it breaks"],
+              "content_markdown": "Security experts use three goals, called the **CIA triad**. (It has nothing to do with the spy agency.)\n\n**Confidentiality: only the right people can see it.** Like a sealed envelope. A data leak that exposes student records breaks confidentiality.\n\n**Integrity: it is accurate and not changed without permission.** Like an exam script with a signed mark. Someone secretly changing a grade in a database breaks integrity.\n\n**Availability: it works when you need it.** Like a shop that opens on time. A ransomware attack that locks a hospital's computers, or an attack that knocks a website offline, breaks availability.\n\n**Practice.** A school portal shows every student's results to anyone with the link. Which goal failed? Confidentiality. Security controls such as passwords, backups and updates each protect one or more of these goals.",
+              "key_terms": ["confidentiality", "integrity", "availability"],
+              "illustration_brief": "Three-sided triangle: envelope (C), signed document (I), open-shop sign (A).",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Cybersecurity Basics",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which statement best describes cybersecurity?", "options": ["Replacing every computer each year", "Protecting people, information, devices and services", "Making all information public", "Avoiding all use of technology"], "answer_index": 1, "explanation": "Cybersecurity is about protecting what matters in the digital world." },
+              { "question": "Someone secretly changes a student's exam score in a database. Which CIA goal is broken?", "options": ["Confidentiality", "Availability", "Integrity", "Privacy policy"], "answer_index": 2, "explanation": "Integrity means data stays accurate and is not altered without permission." },
+              { "question": "A bank app is unusable for a whole day because of an attack. Which goal is mainly affected?", "options": ["Availability", "Confidentiality", "Integrity", "Authentication"], "answer_index": 0, "explanation": "Availability means systems work when people need them." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Know Your Threats",
+          "summary": "Meet the people behind attacks and the most common tricks they use.",
+          "badge": { "name": "Threat Spotter", "description": "Awarded for recognizing threat actors and common attacks.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Who Are the Attackers?",
+              "minutes": 20,
+              "objectives": ["Name five kinds of threat actors", "Explain why insiders and mistakes also matter"],
+              "content_markdown": "A **threat actor** is any person or group that can cause harm to systems or data. They differ by **motive**, which is the reason they act.\n\n- **Cybercriminals**: want money (fraud, ransomware).\n- **Hacktivists**: want to promote a cause.\n- **Insiders**: current or former staff who misuse access, or who make honest mistakes.\n- **Nation-state groups**: governments spying or disrupting.\n- **Beginners with ready-made tools**: curious or showing off, but still able to do damage.\n\n**Not every incident is an attack.** A lost phone, an email sent to the wrong person or a misconfigured setting can cause a breach too.\n\n**Good hackers exist.** Ethical hackers, also called white-hat hackers, test systems *with permission* to help fix weaknesses. Permission is what separates them from criminals.",
+              "key_terms": ["threat actor", "motive", "insider threat", "ethical hacker"],
+              "illustration_brief": "Five character cards with a motive icon each: money, cause, insider, government, curious beginner.",
+              "order": 1
+            },
+            {
+              "title": "Common Attacks: Phishing, Malware and Password Attacks",
+              "minutes": 30,
+              "objectives": ["Spot the warning signs of a phishing message", "Describe malware, ransomware and credential stuffing"],
+              "content_markdown": "**Phishing** is a fake message (email, SMS, WhatsApp, social media) that tricks you into clicking a link or giving away details.\n\n**Phishing red flags**\n- Urgency (\"Your account will close in 1 hour!\")\n- A sender address that looks slightly wrong\n- A link whose real address does not match its text\n- A request for your password, PIN or **OTP**. Real banks never ask for these.\n\n**Malware** is harmful software. A *virus* spreads by attaching to files. *Spyware* secretly watches you. *Ransomware* locks your files and demands payment.\n\n**Password attacks.** Attackers guess common passwords, or try a password leaked from one site on many other sites. That second trick is **credential stuffing**, and it is why reusing passwords is dangerous.\n\n**Social engineering** is the umbrella term for tricking people instead of breaking technology.",
+              "key_terms": ["phishing", "malware", "ransomware", "social engineering", "OTP"],
+              "illustration_brief": "A fake SMS with highlighted red flags: urgency, odd link, request for OTP.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Threats and Attacks",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which is a classic sign of phishing?", "options": ["A message that creates urgency and asks for your OTP", "A message from a friend you were expecting", "A software update from your phone's settings", "A receipt for something you just bought"], "answer_index": 0, "explanation": "Urgency plus a request for secret codes is a typical phishing pattern." },
+              { "question": "Malware that locks your files and demands payment is called:", "options": ["Spyware", "Ransomware", "A firewall", "A browser"], "answer_index": 1, "explanation": "Ransomware holds files hostage until a ransom is paid." },
+              { "question": "An employee accidentally emails a customer list to the wrong person. This is best described as:", "options": ["A nation-state attack", "An insider incident caused by a mistake", "A hardware failure", "Ransomware"], "answer_index": 1, "explanation": "Insiders can cause breaches by accident, not only on purpose." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        },
+        {
+          "title": "Everyday Defenses",
+          "summary": "Build habits that protect your accounts, devices and data.",
+          "badge": { "name": "Digital Defender", "description": "Awarded for mastering practical everyday protection habits.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Passwords, MFA and Password Managers",
+              "minutes": 25,
+              "objectives": ["Create a strong passphrase", "Explain why multi-factor authentication helps"],
+              "content_markdown": "**Use long passphrases.** Length beats complexity. Four or more random words, such as *lantern-river-mango-seven*, are strong and easier to remember than `P@ss1!`.\n\n**One password per account.** If one site leaks your password, the others stay safe.\n\n**Multi-factor authentication (MFA)** asks for two different proofs:\n1. Something you **know** (password)\n2. Something you **have** (phone or security key)\n3. Something you **are** (fingerprint or face)\n\nAn authenticator app is stronger than SMS codes, which can be intercepted by SIM-swap fraud.\n\n**Password managers** create and store unique passwords for you, so you only remember one strong master passphrase.\n\n**Never share OTPs or PINs**, even with someone claiming to be your bank.",
+              "key_terms": ["passphrase", "MFA", "password manager"],
+              "illustration_brief": "A door with two locks: a key (password) and a phone showing a code (MFA).",
+              "order": 1
+            },
+            {
+              "title": "Safe Browsing, Updates, Backups and Public Wi-Fi",
+              "minutes": 25,
+              "objectives": ["Apply the 3-2-1 backup rule", "List safe habits for browsing and public Wi-Fi"],
+              "content_markdown": "**Browsing.** A padlock (HTTPS) means the connection is encrypted. It does **not** prove a site is honest, because scam sites can have padlocks too. Check the address carefully before logging in.\n\n**Updates.** Updates fix security holes that attackers already know about. Turn on automatic updates for your phone, computer and apps.\n\n**Backups: the 3-2-1 rule.** Keep **3** copies of important files, on **2** different types of storage, with **1** copy stored somewhere else (for example, cloud storage). Backups are your best defence against ransomware.\n\n**Public Wi-Fi.** Treat it as untrusted. Avoid banking on it, or use mobile data. Check the network name with staff before joining.\n\n**App permissions.** Does a torch app really need your contacts? If not, deny it.",
+              "key_terms": ["HTTPS", "update", "3-2-1 backup", "permissions"],
+              "illustration_brief": "Three file icons on two devices plus a cloud, labelled 3-2-1.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Staying Safe",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which password choice is strongest?", "options": ["password123", "Your birth date", "Four unrelated random words joined together", "The same password on every site"], "answer_index": 2, "explanation": "Long, random, unique passphrases are hardest to guess." },
+              { "question": "What does the 3-2-1 backup rule mean?", "options": ["3 passwords, 2 devices, 1 account", "3 copies, 2 storage types, 1 stored off-site", "3 updates, 2 scans, 1 restart", "3 antivirus apps, 2 firewalls, 1 VPN"], "answer_index": 1, "explanation": "Spread copies across types and locations to survive loss or ransomware." },
+              { "question": "A website shows a padlock icon. What does that tell you?", "options": ["The site is completely safe", "The connection is encrypted, but the site could still be a scam", "The site cannot have malware", "The owner is verified by the government"], "answer_index": 1, "explanation": "HTTPS protects data in transit; it does not vouch for the site's honesty." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 3
+        },
+        {
+          "title": "Respond, Report and Grow",
+          "summary": "Know what to do when something goes wrong and where your cyber journey can lead.",
+          "badge": { "name": "Responsible Responder", "description": "Awarded for knowing how to respond to incidents and act ethically.", "points": 100 },
+          "lessons": [
+            {
+              "title": "When Something Goes Wrong",
+              "minutes": 25,
+              "objectives": ["Follow a simple response checklist", "Explain why reporting quickly matters"],
+              "content_markdown": "If you think an account or device is compromised, **stay calm and act in order**:\n\n1. **Spot**: note what looks wrong (strange logins, messages you did not send).\n2. **Contain**: disconnect the device from Wi-Fi or mobile data and, from a *clean* device, change passwords and sign out other sessions.\n3. **Report**: tell your school IT, employer, bank or the platform right away. Speed limits the damage.\n4. **Keep evidence**: take screenshots of messages and alerts.\n5. **Recover**: restore from backups and turn on MFA.\n6. **Learn**: find out how it happened so it does not repeat.\n\nOrganizations call this process **incident response**. Do not feel embarrassed; anyone can be tricked, and quick reporting is the professional thing to do.",
+              "key_terms": ["incident", "containment", "incident response"],
+              "illustration_brief": "A six-step circular flow diagram: Spot, Contain, Report, Evidence, Recover, Learn.",
+              "order": 1
+            },
+            {
+              "title": "Cyber Careers and Your Learning Path",
+              "minutes": 20,
+              "objectives": ["Name six cybersecurity roles", "Plan your next TalkCyber360 track"],
+              "content_markdown": "Cybersecurity is a big field with many doors:\n\n- **Security (SOC) analyst**: watches alerts and investigates suspicious activity.\n- **Network security engineer**: protects networks with firewalls and secure design.\n- **Penetration tester / ethical hacker**: tests systems with permission and reports weaknesses.\n- **GRC analyst**: manages risk, policy and compliance.\n- **Cloud security engineer**: secures cloud services and identities.\n- **Application security engineer**: makes sure web and mobile apps are built safely.\n\n**The golden rule:** only test or access systems you own or have *written permission* to test. Unauthorized access is a crime, even if you mean well.\n\n**Your next step.** Take Introduction to Computer Networking if you have not yet, then choose a track that matches what excited you most.",
+              "key_terms": ["SOC", "GRC", "penetration tester", "written permission"],
+              "illustration_brief": "A map with a start point and eight signposts, one per TalkCyber360 track.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Respond and Grow",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "You think your account was hacked. Which is a good first containment step?", "options": ["Ignore it and hope it stops", "Disconnect the device and change passwords from a clean device", "Post about it and share your password for help", "Pay anyone who asks"], "answer_index": 1, "explanation": "Contain the problem first, then report and recover." },
+              { "question": "Which role mainly watches alerts and investigates suspicious activity?", "options": ["GRC analyst", "Security (SOC) analyst", "Web designer", "Database clerk"], "answer_index": 1, "explanation": "SOC analysts monitor and triage security alerts." },
+              { "question": "What makes ethical hacking different from criminal hacking?", "options": ["Better tools", "Permission to test the system", "Working at night", "Using a VPN"], "answer_index": 1, "explanation": "Authorization is the dividing line." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 4
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Introduction to Cybersecurity", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "CISA: Secure Our World", "url": "https://www.cisa.gov/secure-our-world" },
+        { "label": "National Cybersecurity Alliance", "url": "https://staysafeonline.org" },
+        { "label": "NIST Cybersecurity Framework", "url": "https://www.nist.gov/cyberframework" }
+      ]
+    },
+    {
+      "code": "TC360-102",
+      "title": "Introduction to Computer Networking",
+      "level": "Beginner",
+      "guided_hours": 8,
+      "summary": "Learn how devices connect, how data travels, and how home and small-office networks are organized and troubleshot.",
+      "pricing_key": "TC360-102",
+      "cover_art_brief": "Router in the centre connected to four devices (already in the app).",
+      "modules": [
+        {
+          "title": "How Networks Move Data",
+          "summary": "Understand connected devices, links, packets, and the purpose of communication protocols.",
+          "badge": { "name": "Network Navigator", "description": "Awarded for understanding devices, links, packets and protocols.", "points": 100 },
+          "lessons": [
+            {
+              "title": "A Network Is Devices Communicating",
+              "minutes": 20,
+              "objectives": ["Define a network and its main parts", "Explain what a protocol is"],
+              "content_markdown": "A **network** is two or more devices that can share data. Your phone talking to a Wi-Fi router is already a network.\n\n**Main parts**\n- **Devices (hosts)**: phones, laptops, servers, printers.\n- **Links**: the paths between devices: cables, fibre or radio (Wi-Fi).\n- **Rules (protocols)**: agreed ways of communicating.\n\n**Think of the post office.** A letter has an address, goes through sorting centres and arrives. A network does the same with digital messages.\n\nA **protocol** is a set of rules, like a shared language. HTTP is the language browsers and web servers use. Without protocols, devices from different makers could not understand each other.",
+              "key_terms": ["network", "host", "link", "protocol"],
+              "illustration_brief": "Phone, laptop and printer joined to a router by lines (cable and Wi-Fi waves).",
+              "order": 1
+            },
+            {
+              "title": "Local Networks and the Internet",
+              "minutes": 25,
+              "objectives": ["Tell a LAN from a WAN", "Explain what a packet is"],
+              "content_markdown": "A **LAN** (Local Area Network) covers a small area: a home, classroom or office. A **WAN** (Wide Area Network) links networks over long distances. The **Internet** is the biggest WAN: a **network of networks** connected by Internet Service Providers (ISPs).\n\n**Packets.** Data is not sent in one piece. It is cut into small **packets**. Each packet carries the sender, the destination and a piece of the data. They can travel different routes and are reassembled at the end, like sending a big book as many numbered postcards.\n\n**Client and server.** A **client** (your browser) asks for something. A **server** (a computer hosting the website) answers.",
+              "key_terms": ["LAN", "WAN", "internet", "packet", "client", "server"],
+              "illustration_brief": "A home LAN connecting through an ISP cloud to a distant server; a message splitting into numbered packets.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Network Foundations",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What is a computer network?", "options": ["Devices communicating over wired or wireless links", "A single file stored on one device", "A screen brightness setting", "A password-protection method"], "answer_index": 0, "explanation": "A network is connected devices that share data." },
+              { "question": "What is a packet?", "options": ["A type of monitor", "A small unit of data sent across a network", "A user permission", "A Wi-Fi password"], "answer_index": 1, "explanation": "Data is split into packets for transmission." },
+              { "question": "The internet is best described as:", "options": ["One huge computer", "A network of networks", "A type of cable", "A website"], "answer_index": 1, "explanation": "The internet connects many separate networks." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Network Models and Devices",
+          "summary": "Meet switches, routers, access points, and the layered models used to describe communication.",
+          "badge": { "name": "Device Detective", "description": "Awarded for identifying network devices and explaining layered models.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Switches, Routers and Access Points",
+              "minutes": 25,
+              "objectives": ["Describe what a switch, router and access point do", "Identify the devices inside a home router"],
+              "content_markdown": "- **Switch**: connects devices *inside* one network (a LAN) and passes data to the right device.\n- **Router**: connects *different* networks, for example your home network to the internet, and chooses the path for packets.\n- **Access point (AP)**: lets wireless devices join the wired network via Wi-Fi.\n- **Modem**: converts the ISP's signal into one your router can use.\n\n**Your home Wi-Fi box** is usually all of these in one: modem, router, small switch and access point.\n\n**Remember:** switches work *within* a network; routers work *between* networks.",
+              "key_terms": ["switch", "router", "access point", "modem"],
+              "illustration_brief": "Labelled diagram: ISP, modem, router, switch, AP, devices.",
+              "order": 1
+            },
+            {
+              "title": "Layers Help Explain Communication",
+              "minutes": 30,
+              "objectives": ["Explain why networking uses layers", "Name the layers of the TCP/IP model"],
+              "content_markdown": "Networking is complicated, so we split it into **layers**. Each layer has one job and talks to the layers above and below.\n\n**TCP/IP model (simplified)**\n1. **Application**: the apps (browser, email) and their protocols (HTTP, DNS).\n2. **Transport**: reliable delivery between programs (TCP, UDP).\n3. **Internet**: addressing and routing (IP).\n4. **Network access**: sending bits over cable or Wi-Fi.\n\nThe **OSI model** has seven layers: Physical, Data Link, Network, Transport, Session, Presentation, Application. A classic memory trick, bottom to top: *Please Do Not Throw Sausage Pizza Away*.\n\n**Example.** Opening a web page: your browser makes a request (Application), it is split and tracked (Transport), addressed (Internet) and sent as signals (Network access).",
+              "key_terms": ["layer", "TCP/IP", "OSI", "TCP", "UDP"],
+              "illustration_brief": "Stack of layers with a web request moving down on one side and up on the other.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Models and Devices",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which device connects your home network to the internet and chooses the path for packets?", "options": ["Router", "Monitor", "USB drive", "Keyboard"], "answer_index": 0, "explanation": "Routers connect different networks." },
+              { "question": "Which device lets phones join a wired network over Wi-Fi?", "options": ["Access point", "Printer", "Hard disk", "Speaker"], "answer_index": 0, "explanation": "An access point provides wireless connectivity." },
+              { "question": "Why do we describe networking in layers?", "options": ["To make it harder", "Each layer has one clear job, which simplifies design and troubleshooting", "Because cables have layers", "To slow down data"], "answer_index": 1, "explanation": "Layers split a big problem into manageable parts." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        },
+        {
+          "title": "Addresses and Name Services",
+          "summary": "Explore MAC and IP addresses, private IPv4 ranges, DNS, and DHCP at a practical level.",
+          "badge": { "name": "Address Master", "description": "Awarded for understanding MAC, IP, DNS and DHCP.", "points": 100 },
+          "lessons": [
+            {
+              "title": "MAC Addresses and IP Addresses",
+              "minutes": 30,
+              "objectives": ["Compare MAC and IP addresses", "Recognize private IPv4 ranges"],
+              "content_markdown": "**MAC address**: a hardware address built into a network card, like a **name** that stays the same wherever you go. It is used inside a local network.\n\n**IP address**: a logical address given to a device on a network, like a **home address** that changes when you move. It is used to find devices across networks.\n\n**IPv4** looks like `192.168.1.10`: four numbers from 0 to 255. Because IPv4 addresses are running out, **IPv6** (longer, with letters and numbers) is being adopted.\n\n**Private ranges** are reserved for home and office networks and are not routed on the internet:\n- `10.0.0.0` to `10.255.255.255`\n- `172.16.0.0` to `172.31.255.255`\n- `192.168.0.0` to `192.168.255.255`\n\nYour router has one **public** IP for the internet and gives your devices **private** ones.",
+              "key_terms": ["MAC address", "IP address", "IPv4", "IPv6", "private address"],
+              "illustration_brief": "A person with a name tag (MAC) and a house with a street address (IP).",
+              "order": 1
+            },
+            {
+              "title": "DNS and DHCP",
+              "minutes": 25,
+              "objectives": ["Explain what DNS does", "Explain how DHCP configures a device"],
+              "content_markdown": "**DNS (Domain Name System)** is the internet's phone book. You type `example.com`, DNS replies with the IP address, and your browser connects to it. Humans remember names; computers use numbers.\n\n**DHCP (Dynamic Host Configuration Protocol)** gives devices their network settings automatically when they join: an IP address, the **default gateway** (the router) and the DNS server. Without DHCP you would type these settings by hand on every device.\n\n**When you join Wi-Fi:** your phone asks for settings (DHCP), gets an IP, then uses DNS to find websites.\n\n**Troubleshooting clue:** if websites fail by name but work by IP address, suspect DNS.",
+              "key_terms": ["DNS", "DHCP", "default gateway"],
+              "illustration_brief": "Phone book lookup: name goes in, IP address comes out; a router handing out address tickets.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Addressing and Services",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What is a primary role of an IP address?", "options": ["Store a web page", "Identify a device so data can be delivered to it", "Replace a network protocol", "Encrypt files"], "answer_index": 1, "explanation": "IP addresses locate devices on networks." },
+              { "question": "Which is a private IPv4 address?", "options": ["8.8.8.8", "192.168.1.20", "203.0.113.5", "1.1.1.1"], "answer_index": 1, "explanation": "192.168.0.0/16 is reserved for private networks." },
+              { "question": "What does DNS do?", "options": ["Hands out IP addresses automatically", "Translates domain names into IP addresses", "Blocks viruses", "Boosts Wi-Fi signal"], "answer_index": 1, "explanation": "DNS maps names to addresses; DHCP hands out addresses." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 3
+        },
+        {
+          "title": "Wi-Fi, Home Networks and Troubleshooting",
+          "summary": "Secure a home network and use a simple method to find common problems.",
+          "badge": { "name": "Home Network Fixer", "description": "Awarded for securing Wi-Fi and troubleshooting basic network problems.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Wi-Fi and Home Network Basics",
+              "minutes": 25,
+              "objectives": ["Describe Wi-Fi settings that matter for security", "Choose between 2.4 GHz and 5 GHz"],
+              "content_markdown": "**SSID** is the Wi-Fi network name. **WPA2** and **WPA3** are security standards that encrypt Wi-Fi traffic. Use WPA2 at minimum, WPA3 where supported. Never use an open (no password) network for private activity.\n\n**Secure your home router**\n- Change the default admin password.\n- Use a long Wi-Fi passphrase.\n- Keep router firmware updated.\n- Turn off WPS if you do not use it.\n- Offer a **guest network** for visitors.\n\n**2.4 GHz vs 5 GHz.** 2.4 GHz reaches farther and passes walls better but is slower and more crowded. 5 GHz is faster but covers less distance.",
+              "key_terms": ["SSID", "WPA3", "firmware", "guest network"],
+              "illustration_brief": "Floor plan with a router and two coloured signal ranges for 2.4 GHz and 5 GHz.",
+              "order": 1
+            },
+            {
+              "title": "Basic Troubleshooting",
+              "minutes": 30,
+              "objectives": ["Follow a step-by-step method", "Use ping to test your own network"],
+              "content_markdown": "**Method:** describe the problem, check the simple things first, then test one layer at a time.\n\n1. **Physical**: is the cable plugged in? Is Wi-Fi on? Is the router powered?\n2. **Restart** the device, then the router.\n3. **Check your IP**: on Windows run `ipconfig`; on Linux `ip addr`. An address starting `169.254` suggests DHCP failed.\n4. **Ping your gateway** (the router): `ping 192.168.1.1`. Replies mean your local network works.\n5. **Ping an internet address**: `ping 8.8.8.8`. Replies mean internet access works.\n6. **Ping a name**: `ping example.com`. If step 5 works but this fails, the problem is DNS.\n\n**Ethics reminder:** only run these tests on networks you own or manage.",
+              "key_terms": ["ping", "ipconfig", "gateway", "troubleshooting"],
+              "illustration_brief": "A flow chart: Can ping gateway? Can ping 8.8.8.8? Can ping a name? with the likely cause for each answer.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Wi-Fi and Troubleshooting",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which is a good home-router security habit?", "options": ["Keep the default admin password", "Change the default admin password and update firmware", "Disable all passwords", "Share the router password publicly"], "answer_index": 1, "explanation": "Default credentials are widely known." },
+              { "question": "Pinging 8.8.8.8 works, but pinging example.com fails. What is the likely issue?", "options": ["Broken Wi-Fi card", "DNS", "A dead router", "A cut cable"], "answer_index": 1, "explanation": "Reaching an IP but not a name points to DNS." },
+              { "question": "Compared with 2.4 GHz, 5 GHz Wi-Fi is usually:", "options": ["Faster but shorter range", "Slower but longer range", "Always insecure", "Wired"], "answer_index": 0, "explanation": "5 GHz trades range for speed." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 4
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Introduction to Computer Networking", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "Cloudflare Learning Center", "url": "https://www.cloudflare.com/learning/" },
+        { "label": "Wireshark (free network analyzer)", "url": "https://www.wireshark.org" },
+        { "label": "Cisco Packet Tracer (link only; free Cisco account needed)", "url": "https://www.netacad.com/cisco-packet-tracer" }
+      ]
+    },
+    {
+      "code": "TC360-201",
+      "title": "Ethical Hacking",
+      "level": "Beginner",
+      "guided_hours": 6,
+      "summary": "Learn the ethics, law and mindset of ethical hacking, and build a safe, legal practice lab.",
+      "pricing_key": "TC360-201",
+      "cover_art_brief": "Hacker silhouette with a permission shield.",
+      "modules": [
+        {
+          "title": "Ethics, Law and Permission",
+          "summary": "Understand what ethical hacking is and the rules that keep it legal.",
+          "badge": { "name": "Ethical Foundations", "description": "Awarded for understanding ethics, authorization and scope.", "points": 100 },
+          "lessons": [
+            {
+              "title": "What Ethical Hacking Is (and Is Not)",
+              "minutes": 20,
+              "objectives": ["Define ethical hacking", "Contrast white, grey and black hat"],
+              "content_markdown": "**Ethical hacking** means testing a system's security **with the owner's permission** to find weaknesses before criminals do, then helping fix them.\n\n- **White hat**: permission, good intent, reports findings.\n- **Black hat**: no permission, harmful or selfish intent.\n- **Grey hat**: acts without permission but claims good intent. This is still unauthorized and can still be a crime.\n\n**Key idea:** the *skills* may be similar, but permission, honesty and responsible reporting define an ethical hacker. Many organizations also run **bug bounty** programs that invite researchers to report issues within published rules.",
+              "key_terms": ["ethical hacker", "white hat", "black hat", "bug bounty"],
+              "illustration_brief": "Three hats (white, grey, black) with a permission slip beside the white one.",
+              "order": 1
+            },
+            {
+              "title": "Scope, Authorization and Rules of Engagement",
+              "minutes": 25,
+              "objectives": ["Explain why written authorization is essential", "Read a basic scope statement"],
+              "content_markdown": "Before any test, ethical hackers get **written authorization** that describes the **scope**: which systems, which dates and times, and which methods are allowed. These terms form the **rules of engagement**.\n\n**Why it matters.** Testing outside scope, or without permission, can break cybercrime laws, such as Nigeria's Cybercrimes Act, and harm real people. Laws change, so always check the current rules in your country.\n\n**Good habits**\n- Stay inside the scope, always.\n- Stop and report if you find sensitive personal data.\n- Protect everything you discover; never share it.\n- Report findings only to the system owner.\n\n*Example scope line:* \"Test the training web app at the lab address, Monday to Friday, no denial-of-service testing.\"",
+              "key_terms": ["scope", "authorization", "rules of engagement"],
+              "illustration_brief": "A document with a checklist: systems in scope, dates, allowed methods, contacts.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Ethics and Law",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What mainly separates an ethical hacker from a criminal?", "options": ["The programming language", "Permission from the system owner", "The time of day", "The computer brand"], "answer_index": 1, "explanation": "Authorization is the key difference." },
+              { "question": "A scope document tells you:", "options": ["Which systems, times and methods you may test", "How to hide your activity", "Which passwords to try", "How to avoid reporting"], "answer_index": 0, "explanation": "Scope sets the boundaries of a legal test." },
+              { "question": "You find another person's private data during an authorized test. You should:", "options": ["Copy and share it", "Stop, protect it and report it to the owner", "Post it online", "Ignore the scope"], "answer_index": 1, "explanation": "Handle discoveries responsibly." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Mindset, Method and Safe Lab",
+          "summary": "Learn the stages of an engagement and set up an isolated practice environment.",
+          "badge": { "name": "Lab Builder", "description": "Awarded for understanding the methodology and building a safe lab plan.", "points": 100 },
+          "lessons": [
+            {
+              "title": "The Ethical Hacking Process",
+              "minutes": 25,
+              "objectives": ["List the stages of an engagement", "Explain why documentation matters"],
+              "content_markdown": "Professionals follow a repeatable method, not random guessing:\n\n1. **Planning and scoping**: agree what and how.\n2. **Reconnaissance**: gather information about the target.\n3. **Scanning and enumeration**: discover what is running.\n4. **Gaining access (testing)**: confirm whether a weakness is actually exploitable, within scope.\n5. **Post-testing cleanup**: remove anything you added.\n6. **Reporting**: explain risks and fixes clearly.\n\n**A hacker's mindset** is curiosity plus patience plus **note-taking**. Write down what you did, when and what you saw. In this course you will study the stages conceptually and practise only inside the lab you build.",
+              "key_terms": ["reconnaissance", "enumeration", "methodology"],
+              "illustration_brief": "A six-stage horizontal timeline.",
+              "order": 1
+            },
+            {
+              "title": "Build a Safe Practice Lab",
+              "minutes": 30,
+              "objectives": ["Describe an isolated lab", "Name legal practice targets"],
+              "content_markdown": "Practise only in a lab **you own**, separated from your home or school network.\n\n**Lab ingredients**\n- A **virtual machine** program (such as VirtualBox) to run extra computers inside your own.\n- An **isolated virtual network**, so practice machines cannot reach the internet or other devices.\n- **Intentionally vulnerable practice targets** made for learning, such as OWASP Juice Shop.\n- A notes file or journal.\n\n**Rules of your lab:** snapshot before experiments, never aim practice tools at systems you do not own, and keep your lab updated and offline when not in use.",
+              "key_terms": ["virtual machine", "isolated network", "snapshot", "practice target"],
+              "illustration_brief": "A laptop containing two virtual machines inside a dotted 'isolated network' box.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Method and Lab",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What is the last stage of an engagement?", "options": ["Reporting", "Scoping", "Reconnaissance", "Lab building"], "answer_index": 0, "explanation": "Findings are only useful if clearly reported so they can be fixed." },
+              { "question": "Why use an isolated virtual network for practice?", "options": ["To make the internet faster", "To prevent practice tools from reaching real systems", "To hide from teachers", "It is required by Wi-Fi"], "answer_index": 1, "explanation": "Isolation keeps experiments contained and legal." },
+              { "question": "Which is a legal practice target?", "options": ["A neighbour's Wi-Fi", "A school server you were not given permission for", "A deliberately vulnerable app running in your own lab", "A random website"], "answer_index": 2, "explanation": "Own your lab and your targets." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Ethical Hacking Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "OWASP Juice Shop (legal practice app)", "url": "https://owasp.org/www-project-juice-shop/" },
+        { "label": "VirtualBox", "url": "https://www.virtualbox.org" }
+      ]
+    },
+    {
+      "code": "TC360-202",
+      "title": "Penetration Testing",
+      "level": "Beginner",
+      "guided_hours": 6,
+      "summary": "Understand what a penetration test is, how it is planned and how findings are reported so they get fixed.",
+      "pricing_key": "TC360-202",
+      "cover_art_brief": "Magnifying glass over a lock with a checklist.",
+      "modules": [
+        {
+          "title": "What Is a Penetration Test?",
+          "summary": "Compare testing types and learn the vocabulary.",
+          "badge": { "name": "Test Planner", "description": "Awarded for understanding penetration test types and scope.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Pen Test, Vulnerability Scan or Red Team?",
+              "minutes": 20,
+              "objectives": ["Differentiate three kinds of security assessment", "Explain why a pen test goes further than a scan"],
+              "content_markdown": "- **Vulnerability assessment**: finds and lists known weaknesses, usually with automated scanners. Broad but shallow.\n- **Penetration test**: a human tester tries to confirm weaknesses and show their real impact, within scope. Narrower but deeper.\n- **Red team exercise**: simulates a realistic attacker over a longer time, often testing people and detection too.\n\n**Analogy:** a vulnerability scan checks which doors and windows are unlocked. A pen test tries the doors with the owner's permission to see what an intruder could reach.",
+              "key_terms": ["vulnerability", "penetration test", "red team"],
+              "illustration_brief": "A house: scanner checks windows, tester walks through, red team tries a whole plan.",
+              "order": 1
+            },
+            {
+              "title": "Types and Scope of Testing",
+              "minutes": 20,
+              "objectives": ["Describe black, grey and white box testing", "List common test targets"],
+              "content_markdown": "**By knowledge given to the tester**\n- **Black box**: no information, like a real outsider.\n- **Grey box**: some information, such as a normal user account.\n- **White box**: full information, such as source code and diagrams.\n\n**By target:** external network, internal network, web application, mobile app, wireless, cloud and people (social engineering, only if agreed).\n\n**Scope trade-off.** A wider scope costs more time. Clients choose based on risk and budget.",
+              "key_terms": ["black box", "grey box", "white box", "scope"],
+              "illustration_brief": "Three boxes: dark, translucent, clear.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Penetration Testing Basics",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which is usually the broadest but shallowest assessment?", "options": ["Vulnerability scan", "Red team", "White box code review", "Social engineering"], "answer_index": 0, "explanation": "Scanners cover many items but do not prove impact." },
+              { "question": "Giving a tester a normal user account is:", "options": ["Black box", "Grey box", "White box", "Red team"], "answer_index": 1, "explanation": "Partial knowledge is grey box." },
+              { "question": "What does a penetration test add beyond a scan?", "options": ["Nothing", "Human validation of real impact", "Cheaper results", "No reporting"], "answer_index": 1, "explanation": "Testers confirm and explain what weaknesses mean." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Planning, Reporting and Fixing",
+          "summary": "Learn how engagements are prepared and how reports drive remediation.",
+          "badge": { "name": "Report Writer", "description": "Awarded for understanding planning and reporting.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Planning a Test",
+              "minutes": 20,
+              "objectives": ["List items in a test plan", "Describe a safe communication plan"],
+              "content_markdown": "A good plan covers:\n- **Objectives**: what the client wants to learn.\n- **Scope and exclusions**: what is in and out.\n- **Schedule** and **testing hours**.\n- **Contacts and emergency stop**: who to call if something breaks.\n- **Data handling**: how findings and evidence are stored and later destroyed.\n- **Legal agreement**: contract and written authorization.\n\nTesters often agree to avoid actions that could crash critical systems unless specifically approved.",
+              "key_terms": ["test plan", "emergency contact", "exclusion"],
+              "illustration_brief": "A planning checklist with a red emergency-stop button.",
+              "order": 1
+            },
+            {
+              "title": "Writing a Useful Report",
+              "minutes": 25,
+              "objectives": ["Structure a finding", "Explain severity ratings"],
+              "content_markdown": "The report is the product. A good **finding** includes:\n1. **Title** and **severity** (Critical, High, Medium, Low, Info). Many teams use the **CVSS** scoring system.\n2. **Description**: what is wrong, in plain words.\n3. **Evidence**: screenshots or logs.\n4. **Impact**: what could happen to the business.\n5. **Recommendation**: clear steps to fix.\n\nAdd an **executive summary** for non-technical leaders and a **technical section** for engineers. After fixes, a **retest** confirms the problem is closed.",
+              "key_terms": ["severity", "CVSS", "remediation", "retest"],
+              "illustration_brief": "A report page with an executive summary box and a coloured severity bar.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Planning and Reporting",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Who is the executive summary written for?", "options": ["Non-technical decision makers", "Only attackers", "Printers", "Nobody"], "answer_index": 0, "explanation": "Leaders need a short, plain view of risk." },
+              { "question": "What does a retest do?", "options": ["Finds new bugs only", "Confirms that reported issues were fixed", "Deletes the report", "Starts a red team"], "answer_index": 1, "explanation": "Retesting verifies remediation." },
+              { "question": "Which is part of a good finding?", "options": ["Impact and a clear recommendation", "Blame for developers", "Only a screenshot", "Secret passwords in plain text"], "answer_index": 0, "explanation": "Findings must be actionable." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Penetration Testing Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "FIRST: CVSS scoring", "url": "https://www.first.org/cvss/" },
+        { "label": "OWASP Web Security Testing Guide", "url": "https://owasp.org/www-project-web-security-testing-guide/" }
+      ]
+    },
+    {
+      "code": "TC360-203",
+      "title": "Network Security",
+      "level": "Beginner",
+      "guided_hours": 6,
+      "summary": "Learn how networks are defended using layered security, firewalls, secure access and monitoring.",
+      "pricing_key": "TC360-203",
+      "cover_art_brief": "Firewall wall between network zones.",
+      "modules": [
+        {
+          "title": "Defending the Network",
+          "summary": "Understand layered defence and how firewalls and segmentation reduce risk.",
+          "badge": { "name": "Perimeter Guard", "description": "Awarded for understanding layered defence and firewalls.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Defence in Depth",
+              "minutes": 20,
+              "objectives": ["Explain defence in depth", "Give examples of layered controls"],
+              "content_markdown": "No single control is perfect, so we use **layers**, like a castle with a moat, walls, gates and guards. This is **defence in depth**.\n\n**Layers**\n- **Physical**: locked server rooms.\n- **Network**: firewalls and segmentation.\n- **Host**: updates, antivirus, hardening.\n- **Application**: secure code.\n- **Data**: encryption and backups.\n- **People**: awareness and policy.\n\nIf one layer fails, the others still slow or stop an attacker.",
+              "key_terms": ["defence in depth", "control", "hardening"],
+              "illustration_brief": "Concentric rings around a data icon.",
+              "order": 1
+            },
+            {
+              "title": "Firewalls and Segmentation",
+              "minutes": 25,
+              "objectives": ["Describe how a firewall filters traffic", "Explain network segmentation"],
+              "content_markdown": "A **firewall** checks traffic against **rules** and allows or blocks it. A basic rule says *allow web traffic out, block unknown traffic in*. A good policy is **default deny**: block everything unless it is explicitly allowed.\n\n**Segmentation** splits a network into zones, for example Guests, Staff and Servers, with firewall rules between them. If a guest device is infected, it cannot reach the servers.\n\n**Types:** network firewalls protect a whole network; host firewalls run on a single computer.",
+              "key_terms": ["firewall", "rule", "default deny", "segmentation"],
+              "illustration_brief": "Three coloured zones with a firewall wall between them.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Defending the Network",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What is defence in depth?", "options": ["One very strong control", "Several layers of controls", "Only antivirus", "Ignoring risk"], "answer_index": 1, "explanation": "Layers keep one failure from becoming a breach." },
+              { "question": "What does 'default deny' mean?", "options": ["Allow everything", "Block everything unless explicitly allowed", "Deny only known viruses", "Turn off the firewall"], "answer_index": 1, "explanation": "Allow-lists are safer than block-lists." },
+              { "question": "Why segment a network?", "options": ["To contain damage if one zone is compromised", "To slow the internet", "To remove the router", "To hide the SSID"], "answer_index": 0, "explanation": "Segmentation limits lateral movement." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Secure Access and Monitoring",
+          "summary": "Protect remote access and learn how monitoring spots trouble.",
+          "badge": { "name": "Network Watcher", "description": "Awarded for understanding VPNs, Wi-Fi security and monitoring.", "points": 100 },
+          "lessons": [
+            {
+              "title": "VPNs and Secure Wireless",
+              "minutes": 25,
+              "objectives": ["Explain what a VPN does", "Choose secure Wi-Fi settings"],
+              "content_markdown": "A **VPN** creates an encrypted tunnel across an untrusted network such as the internet. Companies use VPNs so staff can reach internal systems safely from home. A VPN protects the **path**, not the device, so keep devices updated.\n\n**Secure Wi-Fi at work:** WPA2/WPA3, strong passphrases or individual logins (WPA-Enterprise), separate guest Wi-Fi, and regular firmware updates.\n\n**Zero trust** is a modern idea: never trust automatically, always verify identity and device, even inside the network.",
+              "key_terms": ["VPN", "tunnel", "WPA3", "zero trust"],
+              "illustration_brief": "A laptop inside a tunnel drawn across a cloud to an office.",
+              "order": 1
+            },
+            {
+              "title": "Logs, IDS and Monitoring",
+              "minutes": 25,
+              "objectives": ["Explain what logs are for", "Tell IDS and IPS apart"],
+              "content_markdown": "**Logs** are records of events (logins, blocked traffic, errors). They let defenders see what happened.\n\n- **IDS (Intrusion Detection System)** watches traffic and **alerts** about suspicious patterns.\n- **IPS (Intrusion Prevention System)** can also **block** them.\n\nToo many logs is noise. Teams collect them in a central place, a **SIEM**, so they can search, correlate and alert. Good monitoring needs **baselines**: you must know what normal looks like to spot abnormal.",
+              "key_terms": ["log", "IDS", "IPS", "SIEM", "baseline"],
+              "illustration_brief": "Event stream flowing into a dashboard with an alert bell.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Access and Monitoring",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What does a VPN primarily protect?", "options": ["The path across an untrusted network", "The computer from all malware", "Your screen", "Your router brand"], "answer_index": 0, "explanation": "VPNs encrypt traffic in transit." },
+              { "question": "Which system can both detect and block suspicious traffic?", "options": ["IDS only", "IPS", "A monitor", "A modem"], "answer_index": 1, "explanation": "IPS prevents; IDS only alerts." },
+              { "question": "Why are baselines useful?", "options": ["They show what normal looks like so unusual events stand out", "They speed up Wi-Fi", "They replace passwords", "They block all traffic"], "answer_index": 0, "explanation": "Detection depends on knowing normal." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Network Security Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "CIS Critical Security Controls", "url": "https://www.cisecurity.org/controls" },
+        { "label": "CISA", "url": "https://www.cisa.gov" }
+      ]
+    },
+    {
+      "code": "TC360-204",
+      "title": "Cybersecurity Analyst",
+      "level": "Beginner",
+      "guided_hours": 6,
+      "summary": "Step into a security operations centre: learn to read logs, understand alerts and triage incidents.",
+      "pricing_key": "TC360-204",
+      "cover_art_brief": "A dashboard with an alert bell.",
+      "modules": [
+        {
+          "title": "Inside a Security Operations Centre",
+          "summary": "Meet the SOC and learn to read basic logs and alerts.",
+          "badge": { "name": "SOC Rookie", "description": "Awarded for understanding SOC roles, logs and alerts.", "points": 100 },
+          "lessons": [
+            {
+              "title": "What a SOC Analyst Does",
+              "minutes": 20,
+              "objectives": ["Describe the job of a SOC", "Explain tiers of analysts"],
+              "content_markdown": "A **Security Operations Centre (SOC)** is a team that watches an organization's systems for signs of attack, 24 hours a day in many companies.\n\n**Typical tiers**\n- **Tier 1**: monitors alerts, filters false alarms, escalates real ones.\n- **Tier 2**: investigates in depth.\n- **Tier 3**: threat hunters and experts.\n\nAnalysts use tools such as SIEM, endpoint protection and ticketing systems. Skills that matter: curiosity, clear writing, calm under pressure and teamwork.",
+              "key_terms": ["SOC", "tier", "SIEM", "escalation"],
+              "illustration_brief": "A room of screens with three layers of analysts.",
+              "order": 1
+            },
+            {
+              "title": "Logs and Alerts",
+              "minutes": 25,
+              "objectives": ["Read a simple log line", "Define false positive and true positive"],
+              "content_markdown": "A log line answers **who, what, when, where**:\n\n`2026-12-12 03:14:09 user=ada action=login result=failed src=203.0.113.50`\n\nHere, a user named ada failed a login from an outside address at 3:14 am. One failure is normal. Fifty in a minute is suspicious.\n\n- **True positive**: the alert was right.\n- **False positive**: the alert fired, but nothing bad happened.\n- **False negative**: bad activity but no alert, the dangerous one.\n\nAnalysts add **context**: Is this user travelling? Is it the usual time? Is that address known?",
+              "key_terms": ["log", "alert", "true positive", "false positive", "context"],
+              "illustration_brief": "A log line with who/what/when/where highlighted.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: SOC Basics",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What does a Tier 1 analyst mainly do?", "options": ["Writes laws", "Monitors alerts and escalates real issues", "Builds hardware", "Designs logos"], "answer_index": 1, "explanation": "Tier 1 triages incoming alerts." },
+              { "question": "An alert fires, but investigation shows normal behaviour. This is a:", "options": ["True positive", "False positive", "False negative", "Breach"], "answer_index": 1, "explanation": "False positives are harmless alarms." },
+              { "question": "Fifty failed logins in one minute from one address most likely suggests:", "options": ["Normal use", "A possible password-guessing attempt", "A printer fault", "A software update"], "answer_index": 1, "explanation": "Patterns matter more than single events." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Detect, Triage and Escalate",
+          "summary": "Learn indicators, the MITRE ATT&CK idea and how to triage.",
+          "badge": { "name": "Alert Triager", "description": "Awarded for understanding indicators, ATT&CK and triage.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Indicators and MITRE ATT&CK",
+              "minutes": 25,
+              "objectives": ["Define an indicator of compromise", "Explain what ATT&CK is"],
+              "content_markdown": "An **indicator of compromise (IOC)** is evidence that something bad may have happened: a known malicious address, a suspicious file hash, an unexpected new admin account.\n\n**MITRE ATT&CK** is a free, public knowledge base that describes the **tactics** (goals) and **techniques** (methods) real attackers use. Analysts use it as a common language: \"this alert looks like credential access.\"\n\n**Tip:** defenders use ATT&CK to ask, \"Could we detect this technique?\" rather than to learn attacks.",
+              "key_terms": ["IOC", "tactic", "technique", "MITRE ATT&CK"],
+              "illustration_brief": "A matrix of columns (tactics) with small boxes (techniques).",
+              "order": 1
+            },
+            {
+              "title": "Triage, Escalation and Ticketing",
+              "minutes": 25,
+              "objectives": ["Follow a triage routine", "Write a clear incident note"],
+              "content_markdown": "**Triage routine**\n1. **Read** the alert.\n2. **Validate**: is it real? Check logs and context.\n3. **Prioritize**: how critical is the asset, how serious is the activity?\n4. **Act or escalate**: follow the playbook.\n5. **Document** in a ticket.\n\n**Good ticket notes** state: what happened, when, which systems or users, what you checked, what you decided and what happens next. Write so a teammate can continue without asking you.",
+              "key_terms": ["triage", "playbook", "ticket", "priority"],
+              "illustration_brief": "Funnel: many alerts in, few incidents out, each with a ticket.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Triage",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What is an IOC?", "options": ["Evidence that something malicious may have occurred", "A type of firewall", "A password policy", "A coding language"], "answer_index": 0, "explanation": "IOCs help detect compromise." },
+              { "question": "What is MITRE ATT&CK mainly used for?", "options": ["A shared catalogue of attacker tactics and techniques", "Editing photos", "Selling antivirus", "Storing passwords"], "answer_index": 0, "explanation": "It gives defenders a common language." },
+              { "question": "Why write detailed ticket notes?", "options": ["So colleagues can continue the work and there is a record", "To fill space", "To avoid triage", "To hide events"], "answer_index": 0, "explanation": "Documentation keeps investigations repeatable." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Cybersecurity Analyst Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "MITRE ATT&CK", "url": "https://attack.mitre.org" },
+        { "label": "CISA", "url": "https://www.cisa.gov" }
+      ]
+    },
+    {
+      "code": "TC360-205",
+      "title": "Web and Mobile App Security",
+      "level": "Beginner",
+      "guided_hours": 6,
+      "summary": "Learn how web and mobile apps work, how they commonly fail, and the habits that make them safer.",
+      "pricing_key": "TC360-205",
+      "cover_art_brief": "Browser window and phone sharing a shield.",
+      "modules": [
+        {
+          "title": "How Web Apps Work and Fail",
+          "summary": "Understand requests, sessions and the most common application weaknesses.",
+          "badge": { "name": "Web Defender", "description": "Awarded for understanding web basics and common app risks.", "points": 100 },
+          "lessons": [
+            {
+              "title": "HTTP, Cookies and Sessions",
+              "minutes": 25,
+              "objectives": ["Describe a request and response", "Explain what a session cookie does"],
+              "content_markdown": "A browser sends an **HTTP request** (for example, GET a page) and the server sends a **response** (status code plus content). **HTTPS** adds encryption.\n\nWeb servers do not remember you between requests, so after login they give your browser a **session cookie**, a token that says \"this is the logged-in user\". If someone steals it, they may act as you, so apps must protect cookies (use secure and HttpOnly flags) and expire sessions.\n\n**Status codes to know:** 200 OK, 301 redirect, 403 forbidden, 404 not found, 500 server error.",
+              "key_terms": ["HTTP", "HTTPS", "cookie", "session", "status code"],
+              "illustration_brief": "Browser and server exchanging a request and a response with a cookie tag.",
+              "order": 1
+            },
+            {
+              "title": "Meet the OWASP Top 10 Ideas",
+              "minutes": 30,
+              "objectives": ["Name common web weaknesses", "Explain why the Top 10 matters"],
+              "content_markdown": "**OWASP** is a non-profit community that publishes free security guidance. Its **Top 10** list ranks the most critical web application risks. (It is updated every few years, so check the latest edition at owasp.org.)\n\n**Ideas you will meet**\n- **Broken access control**: users can do or see things they should not.\n- **Injection**: untrusted input is run as a command or query.\n- **Authentication failures**: weak logins or sessions.\n- **Security misconfiguration**: unsafe defaults, exposed admin pages.\n- **Vulnerable components**: outdated libraries.\n- **Insecure design**: security not planned from the start.\n\nWe study these to **prevent** them. Practise only on legal training apps.",
+              "key_terms": ["OWASP", "access control", "injection", "misconfiguration"],
+              "illustration_brief": "A list of six icons: key, syringe-like input box, broken lock, gear, old library, blueprint.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Web App Basics",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What does a session cookie do?", "options": ["Identifies a logged-in browser to the server", "Speeds up the internet", "Encrypts the whole device", "Blocks ads"], "answer_index": 0, "explanation": "Sessions keep you logged in between requests." },
+              { "question": "Broken access control means:", "options": ["Users can reach data or functions they should not", "The server is too fast", "The page is the wrong colour", "A screen is cracked"], "answer_index": 0, "explanation": "Authorization checks are missing or weak." },
+              { "question": "Where should you practise web security skills?", "options": ["Any website", "A legal training app in your own lab", "A school portal", "A bank site"], "answer_index": 1, "explanation": "Always test only with permission." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Secure Coding and Mobile Basics",
+          "summary": "Adopt safe coding habits and understand mobile-specific risks.",
+          "badge": { "name": "Mobile Guardian", "description": "Awarded for secure coding habits and mobile security basics.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Secure Coding Habits",
+              "minutes": 25,
+              "objectives": ["List five secure coding habits", "Explain least privilege"],
+              "content_markdown": "1. **Validate input**: never trust what users send.\n2. **Use parameterized queries** instead of building database commands from text, which prevents injection.\n3. **Least privilege**: give code and users only the access they need.\n4. **Protect secrets**: never put passwords or API keys in code or public repositories; use environment variables.\n5. **Use HTTPS** everywhere.\n6. **Update dependencies** and check them for known problems.\n7. **Handle errors quietly**: do not show users internal details.",
+              "key_terms": ["input validation", "least privilege", "secret", "dependency"],
+              "illustration_brief": "Code snippet with a green tick on parameterized query and a red cross on string concatenation.",
+              "order": 1
+            },
+            {
+              "title": "Mobile App Security Basics",
+              "minutes": 25,
+              "objectives": ["Explain mobile permissions", "Name where not to store sensitive data"],
+              "content_markdown": "Mobile apps add new risks: devices get lost, apps run on untrusted phones and users install from many sources.\n\n**Good practice**\n- Ask for **minimum permissions** and explain why.\n- Store sensitive data using the platform's **secure storage**, not plain files or logs.\n- Talk to servers only over **HTTPS**.\n- Install apps only from official stores and keep the OS updated.\n- Do not hard-code API keys in the app.\n\n**OWASP MASVS** is a free checklist of mobile app security requirements for developers and testers.",
+              "key_terms": ["permission", "secure storage", "MASVS"],
+              "illustration_brief": "Phone with permission toggles and a locked storage box.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Secure Coding and Mobile",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which technique helps prevent injection?", "options": ["Parameterized queries", "Bigger fonts", "Longer URLs", "Pop-ups"], "answer_index": 0, "explanation": "They keep data separate from commands." },
+              { "question": "What does least privilege mean?", "options": ["Give only the access needed", "Give admin to everyone", "Remove all passwords", "Share accounts"], "answer_index": 0, "explanation": "Fewer rights means smaller damage." },
+              { "question": "Where should a mobile app store an API secret?", "options": ["Hard-coded inside the app", "Not in the app; keep it on a server", "In a public repo", "In a text file on the phone"], "answer_index": 1, "explanation": "Anything inside an app can be extracted." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Web and Mobile App Security Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "OWASP Top 10", "url": "https://owasp.org/www-project-top-ten/" },
+        { "label": "OWASP Mobile Application Security", "url": "https://mas.owasp.org/" },
+        { "label": "MDN Web Security", "url": "https://developer.mozilla.org/en-US/docs/Web/Security" }
+      ]
+    },
+    {
+      "code": "TC360-206",
+      "title": "CTF and Hands-on Labs",
+      "level": "Beginner",
+      "guided_hours": 5,
+      "summary": "Build problem-solving habits in instructor-approved, isolated learning labs and beginner capture-the-flag challenges.",
+      "pricing_key": "TC360-206",
+      "cover_art_brief": "Flag planted in a circuit maze.",
+      "modules": [
+        {
+          "title": "A Safe CTF Learning Space",
+          "summary": "Set learning expectations: use only the assigned challenge environment and respect its scope.",
+          "badge": { "name": "Lab Ready", "description": "Awarded for understanding safe CTF practice.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Use an Approved Challenge Environment",
+              "minutes": 20,
+              "objectives": ["Explain what a CTF is", "Recognize approved practice platforms"],
+              "content_markdown": "A **Capture the Flag (CTF)** is a security puzzle game. You solve a challenge to find a hidden text string, the **flag**, and submit it for points.\n\n**Two common styles**\n- **Jeopardy**: a board of separate challenges by category (web, cryptography, forensics, reverse engineering).\n- **Attack-defence**: teams defend their own systems while testing others.\n\n**Safe rules**\n- Use only the environment your instructor or the platform assigns.\n- Never attack the platform itself, other players or any outside system.\n- Follow each event's published rules.\n\nBeginner-friendly free practice sites, such as picoCTF and OverTheWire, are built for learning.",
+              "key_terms": ["CTF", "flag", "jeopardy", "scope"],
+              "illustration_brief": "A flag planted in a puzzle maze inside a protected fence.",
+              "order": 1
+            },
+            {
+              "title": "Choose a Learning Goal",
+              "minutes": 20,
+              "objectives": ["Set one clear goal per session", "Match challenge categories to skills"],
+              "content_markdown": "Do not try everything at once. Pick **one goal** per session, for example \"learn how Base64 encoding works\" or \"understand a login page.\"\n\n**Categories and skills**\n- **Cryptography**: encoding and codes.\n- **Forensics**: files, images, logs.\n- **Web**: how websites behave.\n- **General skills**: command line, Linux basics.\n\n**Tip:** start with the easiest points, then increase the difficulty gradually. Progress comes from understanding, not from copying answers.",
+              "key_terms": ["category", "goal", "forensics", "cryptography"],
+              "illustration_brief": "A skills wheel with four category slices.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Safe CTF Practice",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What is a CTF flag?", "options": ["A hidden string you find to prove you solved a challenge", "A website banner", "A virus", "A cable"], "answer_index": 0, "explanation": "Flags are submitted for points." },
+              { "question": "Which action is allowed in a CTF?", "options": ["Attacking other players", "Staying inside the assigned challenge environment", "Targeting the platform's servers", "Sharing flags during the event"], "answer_index": 1, "explanation": "Always respect scope." },
+              { "question": "A good beginner approach is to:", "options": ["Pick one learning goal per session", "Copy answers", "Skip all easy tasks", "Only practise at night"], "answer_index": 0, "explanation": "Focused goals build real understanding." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Think, Record and Explain",
+          "summary": "Build a repeatable learning loop based on hints, notes, reflection, and clear write-ups.",
+          "badge": { "name": "Challenge Journaler", "description": "Awarded for building journaling and reflection habits.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Keep a Useful Challenge Journal",
+              "minutes": 20,
+              "objectives": ["List what to record", "Explain why notes help"],
+              "content_markdown": "Professionals keep notes. A good journal entry records:\n- **Challenge name** and category\n- **Goal** and **what you tried**\n- **What failed** (very valuable!)\n- **Hints used** and what they taught you\n- **Commands, tools and resources**\n- **The solution**, once you understand it\n\nYour journal becomes a personal reference and later a portfolio.",
+              "key_terms": ["journal", "notes", "hint"],
+              "illustration_brief": "An open notebook with sections ticked off.",
+              "order": 1
+            },
+            {
+              "title": "Write a Safe Learning Reflection",
+              "minutes": 20,
+              "objectives": ["Write a short write-up", "Protect spoilers and sensitive data"],
+              "content_markdown": "A **write-up** explains how you solved a challenge. Use this simple shape:\n1. **Goal**: what the challenge asked.\n2. **Approach**: your reasoning step by step.\n3. **Result**: how you got the flag.\n4. **Lesson**: what you learned and what you would do differently.\n\n**Stay safe.** Respect event rules about sharing solutions during live competitions. Never include passwords, personal data or real targets in a write-up.",
+              "key_terms": ["write-up", "reflection", "spoiler"],
+              "illustration_brief": "A four-step ladder: goal, approach, result, lesson.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Journal and Write-ups",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Why record what failed?", "options": ["It teaches you what not to repeat", "It is required by law", "It makes the notebook longer", "It proves you cheated"], "answer_index": 0, "explanation": "Failed attempts contain learning." },
+              { "question": "Which belongs in a safe write-up?", "options": ["Your reasoning and lessons learned", "Real passwords", "Personal data of others", "Attacks on real sites"], "answer_index": 0, "explanation": "Share knowledge, not secrets." },
+              { "question": "During a live competition you should:", "options": ["Follow the event's sharing rules", "Post every solution", "Ignore rules", "Trade flags"], "answer_index": 0, "explanation": "Competitions have their own rules." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: CTF and Hands-on Labs Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "picoCTF (free, beginner-friendly)", "url": "https://picoctf.org" },
+        { "label": "OverTheWire wargames", "url": "https://overthewire.org/wargames/" }
+      ]
+    },
+    {
+      "code": "TC360-207",
+      "title": "Governance, Risk and Compliance (GRC)",
+      "level": "Beginner",
+      "guided_hours": 5,
+      "summary": "Understand how organizations manage security through governance, risk assessment, policies and frameworks.",
+      "pricing_key": "TC360-207",
+      "cover_art_brief": "Three circles (G, R, C) on a clipboard.",
+      "modules": [
+        {
+          "title": "GRC Basics and Risk",
+          "summary": "Learn what GRC means and how to think about risk.",
+          "badge": { "name": "Risk Reader", "description": "Awarded for understanding GRC and risk basics.", "points": 100 },
+          "lessons": [
+            {
+              "title": "What GRC Means",
+              "minutes": 20,
+              "objectives": ["Define governance, risk and compliance", "Explain why GRC matters"],
+              "content_markdown": "- **Governance**: who decides, who is responsible and what the organization's rules and goals are.\n- **Risk**: the chance that something bad happens and how much it would hurt.\n- **Compliance**: following laws, regulations, standards and internal policies.\n\n**Why it matters.** Technology alone does not secure a company. Leaders, rules, evidence and accountability do. GRC analysts connect the technical team with management, auditors and regulators.",
+              "key_terms": ["governance", "risk", "compliance", "audit"],
+              "illustration_brief": "Three interlocking circles: Governance, Risk, Compliance.",
+              "order": 1
+            },
+            {
+              "title": "Understanding Risk",
+              "minutes": 25,
+              "objectives": ["Calculate a simple risk rating", "List four ways to treat risk"],
+              "content_markdown": "**Risk = likelihood x impact.** A rare event with small harm is low risk. A likely event with big harm is high risk.\n\nExample scale: Likelihood 1-5, Impact 1-5. Phishing: likelihood 4, impact 4, so risk 16 (high). Meteor strike: likelihood 1, impact 5, so risk 5 (low).\n\nTeams record risks in a **risk register**.\n\n**Four ways to treat risk**\n1. **Mitigate**: reduce it with controls.\n2. **Accept**: live with it, knowingly.\n3. **Transfer**: share it, for example through insurance.\n4. **Avoid**: stop the risky activity.",
+              "key_terms": ["risk", "likelihood", "impact", "risk register", "mitigate"],
+              "illustration_brief": "A 5x5 heat map with a few risks plotted.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Risk Basics",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Risk is commonly estimated as:", "options": ["Likelihood x impact", "Cost + time", "Users / devices", "Speed x size"], "answer_index": 0, "explanation": "Both the chance and the damage matter." },
+              { "question": "Buying cyber insurance is an example of:", "options": ["Avoiding risk", "Transferring risk", "Ignoring risk", "Accepting risk"], "answer_index": 1, "explanation": "Insurance shifts part of the financial impact." },
+              { "question": "Compliance means:", "options": ["Following laws, standards and policies", "Hiding incidents", "Buying more computers", "Making passwords shorter"], "answer_index": 0, "explanation": "Compliance is demonstrating you follow the rules." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Policies, Standards and Frameworks",
+          "summary": "See how rules become practice through documents and frameworks.",
+          "badge": { "name": "Framework Navigator", "description": "Awarded for understanding policies and common frameworks.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Policies, Standards and Procedures",
+              "minutes": 20,
+              "objectives": ["Distinguish policy, standard, procedure and guideline", "Give examples of each"],
+              "content_markdown": "- **Policy**: high-level rule from management. *Example: all staff must use MFA.*\n- **Standard**: specific requirement. *Example: passwords must be 12+ characters.*\n- **Procedure**: step-by-step instructions. *Example: how to reset a locked account.*\n- **Guideline**: recommended advice that is not mandatory.\n\nPolicies need **approval, communication, training and review**. A policy nobody reads protects nobody.",
+              "key_terms": ["policy", "standard", "procedure", "guideline"],
+              "illustration_brief": "A pyramid: policy on top, then standards, procedures, guidelines.",
+              "order": 1
+            },
+            {
+              "title": "Frameworks and Data Protection",
+              "minutes": 25,
+              "objectives": ["Name major security frameworks", "Explain data protection laws"],
+              "content_markdown": "**Frameworks** give organizations a proven structure instead of starting from zero.\n\n- **NIST Cybersecurity Framework**: Govern, Identify, Protect, Detect, Respond, Recover.\n- **ISO/IEC 27001**: an international standard for an information security management system; organizations can be audited and certified.\n- **CIS Controls**: a prioritized list of practical safeguards.\n\n**Data protection laws**, such as the Nigeria Data Protection Act, GDPR in Europe and others, set rules for collecting and protecting personal data. Check which laws apply to your organization and keep current, because laws change.",
+              "key_terms": ["NIST CSF", "ISO 27001", "CIS Controls", "data protection"],
+              "illustration_brief": "Three framework cards fanning out beside a legal scroll.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Policies and Frameworks",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "Which is most specific, step-by-step instructions?", "options": ["Policy", "Procedure", "Mission statement", "Slogan"], "answer_index": 1, "explanation": "Procedures tell people exactly what to do." },
+              { "question": "Which framework can lead to a formal certification audit?", "options": ["ISO/IEC 27001", "A password manager", "Wi-Fi", "HTTP"], "answer_index": 0, "explanation": "Organizations can be certified against ISO 27001." },
+              { "question": "Why review policies regularly?", "options": ["Technology and laws change", "To make documents longer", "Because auditors dislike policies", "They never change"], "answer_index": 0, "explanation": "Governance must keep up with change." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: GRC Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "NIST Cybersecurity Framework", "url": "https://www.nist.gov/cyberframework" },
+        { "label": "ISO/IEC 27001 overview", "url": "https://www.iso.org/standard/27001" },
+        { "label": "CIS Controls", "url": "https://www.cisecurity.org/controls" }
+      ]
+    },
+    {
+      "code": "TC360-208",
+      "title": "Cloud Security Foundations",
+      "level": "Beginner",
+      "guided_hours": 6,
+      "summary": "Understand cloud responsibility, identity, data protection, and monitoring before moving into provider-specific tools. Includes preparation toward the AWS certification exam (confirm exact exam with your instructor).",
+      "pricing_key": "TC360-208",
+      "cover_art_brief": "Cloud with a lock and three stages: Defend, Assess, Improve (already in the app).",
+      "modules": [
+        {
+          "title": "Cloud Responsibility and Identity",
+          "summary": "Learn the shared-responsibility concept and why identity is central to cloud security.",
+          "badge": { "name": "Cloud Responsibility", "description": "Awarded for understanding shared responsibility and cloud identity.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Shared Responsibility in the Cloud",
+              "minutes": 25,
+              "objectives": ["Explain the shared responsibility model", "Compare IaaS, PaaS and SaaS"],
+              "content_markdown": "**Cloud computing** means renting computing power, storage and software over the internet instead of owning hardware.\n\n**Shared responsibility.** The provider secures the **cloud itself** (data centres, hardware, core network). **You** secure what you put **in** the cloud: your data, accounts, settings and access.\n\n**Service models**\n- **IaaS** (virtual servers): you manage the most.\n- **PaaS** (platform to run apps): provider manages more.\n- **SaaS** (finished software like webmail): you mainly manage users and data.\n\nMost cloud breaches come from **customer misconfiguration**, not provider failure.",
+              "key_terms": ["cloud", "shared responsibility", "IaaS", "PaaS", "SaaS"],
+              "illustration_brief": "A split diagram: provider's layers on one side, customer's responsibilities on the other.",
+              "order": 1
+            },
+            {
+              "title": "Identity and Access in the Cloud",
+              "minutes": 25,
+              "objectives": ["Explain IAM and least privilege", "Describe why root accounts need special care"],
+              "content_markdown": "In the cloud, **identity is the new perimeter**. Anyone with valid credentials can reach your resources from anywhere.\n\n**IAM (Identity and Access Management)** controls who (users, roles, services) can do what on which resources.\n\n**Best practices**\n- **Least privilege**: grant only needed permissions.\n- **MFA** on every human account.\n- Never use the **root / owner account** for daily work; lock it away with MFA.\n- Use **roles** instead of sharing long-term keys.\n- Review permissions regularly and remove unused accounts.",
+              "key_terms": ["IAM", "least privilege", "root account", "role"],
+              "illustration_brief": "A key ring with a few labelled keys, and a glowing root key locked in a vault.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Responsibility and Identity",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "In the shared responsibility model, the customer is responsible for:", "options": ["Physical data-centre security", "Their own data, access settings and configuration", "Provider hardware", "Undersea cables"], "answer_index": 1, "explanation": "Customers secure what they put in the cloud." },
+              { "question": "Which practice is recommended for the root account?", "options": ["Use it daily", "Protect it with MFA and avoid daily use", "Share it with the team", "Delete MFA"], "answer_index": 1, "explanation": "Root has unlimited power, so guard it." },
+              { "question": "Most cloud breaches are caused by:", "options": ["Customer misconfiguration", "Provider building collapse", "Weather", "Cables"], "answer_index": 0, "explanation": "Settings mistakes are the top cause." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 1
+        },
+        {
+          "title": "Protect Cloud Data and Services",
+          "summary": "Explore secure defaults, data protection, monitoring, and resilient cloud operations.",
+          "badge": { "name": "Cloud Protector", "description": "Awarded for understanding data protection, monitoring and recovery.", "points": 100 },
+          "lessons": [
+            {
+              "title": "Protect Cloud Data",
+              "minutes": 25,
+              "objectives": ["Explain encryption at rest and in transit", "Avoid public storage mistakes"],
+              "content_markdown": "- **Encryption in transit** (HTTPS/TLS) protects data moving between you and the cloud.\n- **Encryption at rest** protects stored data, so a stolen disk is unreadable.\n- **Access control on storage**: storage buckets should be **private by default**. Accidentally making a bucket public is a famous cause of data leaks.\n- **Classify data**: know what is sensitive so you can protect it accordingly.\n- **Key management**: protect encryption keys and rotate them.\n\n**Secure defaults:** start closed and open only what is needed.",
+              "key_terms": ["encryption at rest", "encryption in transit", "bucket", "key management"],
+              "illustration_brief": "A storage bucket with a padlock and a red warning on a public bucket.",
+              "order": 1
+            },
+            {
+              "title": "Monitor and Recover Cloud Services",
+              "minutes": 25,
+              "objectives": ["Explain cloud logging and alerts", "Describe backups and resilience"],
+              "content_markdown": "**Monitoring:** turn on **audit logging** to record who did what, and set **alerts** for risky events such as a root login or a new public bucket.\n\n**Recovery and resilience**\n- **Backups** stored separately and tested by restoring.\n- **Redundancy**: spread services across zones so one failure does not stop everything.\n- **Incident response plan**: know who acts, how to isolate resources and how to restore.\n\n**Cost watch.** Unexpected spending can signal abuse of stolen credentials, so set budget alerts.",
+              "key_terms": ["audit log", "alert", "redundancy", "resilience"],
+              "illustration_brief": "Dashboard with alerts and a second zone ready to take over.",
+              "order": 2
+            }
+          ],
+          "quiz": {
+            "title": "Checkpoint: Cloud Data and Operations",
+            "pass_percent": 70,
+            "max_attempts": 3,
+            "questions": [
+              { "question": "What should storage buckets be by default?", "options": ["Public", "Private", "Deleted", "Shared with everyone"], "answer_index": 1, "explanation": "Start closed and open only what is needed." },
+              { "question": "Encryption at rest protects:", "options": ["Stored data if a disk is stolen", "Wi-Fi signal", "Screen contents", "Keyboard input"], "answer_index": 0, "explanation": "Encrypted stored data is useless without the key." },
+              { "question": "Why set budget alerts?", "options": ["Unexpected spending can signal abuse of stolen credentials", "To avoid backups", "To disable logs", "To speed up servers"], "answer_index": 0, "explanation": "Sudden cost spikes can reveal compromise." }
+            ]
+          },
+          "video_hint": "Pick a short beginner explainer from a creator who allows embedding; use the official YouTube embed only. Never download or re-host video. Credit the channel.",
+          "order": 2
+        }
+      ],
+      "course_certificate": { "title": "Certificate of Completion: Cloud Security Foundations", "rule": "Issued for instructor/admin review after every module badge is earned." },
+      "free_reference_links": [
+        { "label": "AWS Shared Responsibility Model", "url": "https://aws.amazon.com/compliance/shared-responsibility-model/" },
+        { "label": "AWS free digital training", "url": "https://aws.amazon.com/training/digital/" },
+        { "label": "AWS Certification", "url": "https://aws.amazon.com/certification/" }
+      ]
+    }
+  ]
+}

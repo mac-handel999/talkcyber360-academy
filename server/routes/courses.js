@@ -83,6 +83,31 @@ function validateLessonFields(body, { partial = false } = {}) {
     }
     fields.image_alt = body.image_alt?.trim() || null
   }
+  for (const key of ['objectives', 'key_terms']) {
+    if (body[key] !== undefined) {
+      const values = body[key]
+      if (values !== null && (!Array.isArray(values) || values.length > 20 ||
+        values.some((value) => typeof value !== 'string' || !value.trim() || value.trim().length > 200))) {
+        return { error: `${key === 'objectives' ? 'Learning objectives' : 'Key terms'} must be up to 20 short text entries.` }
+      }
+      fields[key] = values === null ? [] : values.map((value) => value.trim())
+    }
+  }
+  if (body.estimated_minutes !== undefined) {
+    if (body.estimated_minutes !== null &&
+      (!Number.isInteger(body.estimated_minutes) || body.estimated_minutes < 1 || body.estimated_minutes > 600)) {
+      return { error: 'Lesson duration must be a whole number between 1 and 600 minutes.' }
+    }
+    fields.estimated_minutes = body.estimated_minutes
+  }
+  if (body.illustration_svg !== undefined) {
+    const svg = body.illustration_svg
+    if (svg !== null && (typeof svg !== 'string' || svg.length > 30000 || !svg.trim().startsWith('<svg') ||
+      /<script|<iframe|<video|<image|javascript:|\son\w+\s*=/i.test(svg))) {
+      return { error: 'Lesson illustration must be a single safe inline SVG.' }
+    }
+    fields.illustration_svg = svg?.trim() || null
+  }
 
   return { fields }
 }
@@ -109,6 +134,24 @@ function validateModuleFields(body, { partial = false } = {}) {
     }
     fields.sort_order = sortOrder
   }
+  if (body.badge_name !== undefined) {
+    if (body.badge_name !== null && (typeof body.badge_name !== 'string' || body.badge_name.trim().length > 200)) {
+      return { error: 'Badge name must be 200 characters or fewer.' }
+    }
+    fields.badge_name = typeof body.badge_name === 'string' ? body.badge_name.trim() || null : null
+  }
+  if (body.badge_description !== undefined) {
+    if (body.badge_description !== null && (typeof body.badge_description !== 'string' || body.badge_description.length > 2000)) {
+      return { error: 'Badge description must be 2000 characters or fewer.' }
+    }
+    fields.badge_description = typeof body.badge_description === 'string' ? body.badge_description.trim() || null : null
+  }
+  if (body.badge_points !== undefined) {
+    if (!Number.isInteger(body.badge_points) || body.badge_points < 0 || body.badge_points > 10000) {
+      return { error: 'Badge points must be a whole number between 0 and 10000.' }
+    }
+    fields.badge_points = body.badge_points
+  }
   return { fields }
 }
 
@@ -123,6 +166,10 @@ function validateQuiz(body) {
   const maxAttempts = body.max_attempts ?? 3
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) {
     return { error: 'Quiz attempts must be a whole number between 1 and 10.' }
+  }
+  const passPercent = body.pass_percent ?? 70
+  if (!Number.isInteger(passPercent) || passPercent < 1 || passPercent > 100) {
+    return { error: 'Quiz pass mark must be a whole number between 1 and 100.' }
   }
   if (body.is_pop_quiz !== undefined && typeof body.is_pop_quiz !== 'boolean') {
     return { error: 'is_pop_quiz must be a boolean.' }
@@ -153,6 +200,7 @@ function validateQuiz(body) {
       description: typeof body.description === 'string' ? body.description.trim() || null : null,
       is_pop_quiz: body.is_pop_quiz ?? false,
       max_attempts: maxAttempts,
+      pass_percent: passPercent,
       questions: body.questions.map((question, sort_order) => ({
         prompt: question.prompt.trim(),
         choices: question.choices.map((choice) => choice.trim()),
@@ -209,7 +257,7 @@ router.get('/', requireAuth, async (req, res, next) => {
   try {
     const { data, error } = await req.supabase
       .from('courses')
-      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, created_at')
+      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, certificate_title, reference_links, created_at')
       .order('course_name')
     if (error) return next(error)
     return res.json(data)
@@ -226,7 +274,7 @@ router.get('/:courseId', requireAuth, async (req, res, next) => {
     }
     const { data, error } = await req.supabase
       .from('courses')
-      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, created_at')
+      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url, instructor_id, certificate_title, reference_links, created_at')
       .eq('id', courseId)
       .maybeSingle()
     if (error) return next(error)
@@ -358,7 +406,7 @@ router.get('/modules', requireAuth, async (req, res, next) => {
   try {
     const { data, error } = await req.supabase
       .from('course_modules')
-      .select('id, course_id, title, description, sort_order, created_at')
+      .select('id, course_id, title, description, sort_order, badge_name, badge_description, badge_points, created_at')
       .order('sort_order')
       .order('created_at')
     if (error) return next(error)
@@ -372,7 +420,7 @@ router.get('/quizzes', requireAuth, async (req, res, next) => {
   try {
     const { data: quizzes, error } = await req.supabase
       .from('course_quizzes')
-      .select('id, module_id, title, description, is_pop_quiz, max_attempts, created_at')
+      .select('id, module_id, title, description, is_pop_quiz, max_attempts, pass_percent, created_at')
       .order('created_at')
     if (error) return next(error)
 
@@ -535,8 +583,9 @@ router.post('/modules/:moduleId/quizzes', requireAuth, requireStaff, async (req,
         description: fields.description,
         is_pop_quiz: fields.is_pop_quiz,
         max_attempts: fields.max_attempts,
+        pass_percent: fields.pass_percent,
       })
-      .select('id, module_id, title, description, is_pop_quiz, max_attempts')
+      .select('id, module_id, title, description, is_pop_quiz, max_attempts, pass_percent')
       .single()
     if (quizError) return next(quizError)
 
@@ -605,7 +654,7 @@ router.get('/lessons', requireAuth, async (req, res, next) => {
   try {
     const { data: lessons, error } = await req.supabase
       .from('course_lessons')
-      .select('id, course_id, module_id, title, content, resource_url, image_path, image_alt, sort_order, created_at')
+      .select('id, course_id, module_id, title, content, resource_url, image_path, image_alt, objectives, key_terms, illustration_svg, estimated_minutes, sort_order, created_at')
       .order('sort_order')
       .order('created_at')
     if (error) return next(error)

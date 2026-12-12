@@ -14,6 +14,7 @@ import {
   Modal,
   QuizPlayer,
 } from '../components/ui'
+import LessonBody from '../components/LessonBody'
 import { getPricing, getCoursePlans, computeExpiry, formatPrice } from '../config/pricing'
 
 const lessonStatusIcon = (status) => {
@@ -309,6 +310,7 @@ export default function CourseDetail() {
                 <span><strong>Modules:</strong> {courseModules.length}</span>
                 <span><strong>Lessons:</strong> {courseLessons.length}</span>
                 <span><strong>Guided hours:</strong> {course.estimated_hours || 4}</span>
+                {course.certificate_title && <span><strong>Certificate:</strong> {course.certificate_title}</span>}
               </div>
               {!isFree && (
                 <div className="overview-access">
@@ -348,6 +350,11 @@ export default function CourseDetail() {
                           <div className="curriculum-module-title">
                             <span className="curriculum-module-badge">Module {String(moduleIndex + 1).padStart(2, '0')}</span>
                             <h4>{module.title}</h4>
+                            {module.badge_name && (
+                              <span className="curriculum-badge-chip" title={module.badge_description || undefined}>
+                                {module.badge_name} · {module.badge_points ?? 100} pts
+                              </span>
+                            )}
                           </div>
                           <div className="curriculum-module-progress">
                             <span>{progress}%</span>
@@ -427,7 +434,7 @@ export default function CourseDetail() {
                       >
                         <div className="quiz-info">
                           <h4>{quiz.is_pop_quiz ? 'Pop-up · ' : ''}{quiz.title}</h4>
-                          <p>{quiz.questions?.length || 0} questions · {quiz.max_attempts} max attempts</p>
+                          <p>{quiz.questions?.length || 0} questions · {quiz.pass_percent ? `${quiz.pass_percent}% to pass · ` : ''}{quiz.max_attempts} max attempts</p>
                         </div>
                         <div className="quiz-status">
                           {locked ? (
@@ -451,8 +458,26 @@ export default function CourseDetail() {
           <TabPanel value="resources">
             <section className="tab-section">
               <h2>Resources</h2>
-              <p>Course resources and reference materials will appear here.</p>
-              <EmptyState icon="📎" title="No resources" description="Resources are added by the course instructor." />
+              <h3>Further reading</h3>
+              {(course.reference_links?.length
+                ? course.reference_links
+                : [...new Map(courseLessons.filter((lesson) => lesson.resource_url).map((lesson) => [lesson.resource_url, { label: lesson.title, url: lesson.resource_url }])).values()]
+              ).length ? (
+                <ul className="further-reading-list">
+                  {(course.reference_links?.length
+                    ? course.reference_links
+                    : [...new Map(courseLessons.filter((lesson) => lesson.resource_url).map((lesson) => [lesson.resource_url, { label: lesson.title, url: lesson.resource_url }])).values()]
+                  ).map((link) => (
+                    <li key={link.url}>
+                      <a href={link.url} target="_blank" rel="noreferrer">
+                        {link.label || link.url} <span aria-hidden="true">↗</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState icon="📎" title="No resources" description="Resources are added by the course instructor." />
+              )}
             </section>
           </TabPanel>
         </Tabs>
@@ -466,6 +491,9 @@ export default function CourseDetail() {
                   ← Back to course
                 </Button>
                 <h3>{selectedLesson.title}</h3>
+                {selectedLesson.estimated_minutes && (
+                  <span className="lesson-minutes-badge">{selectedLesson.estimated_minutes} min</span>
+                )}
               </div>
               <div className="lesson-reader__body">
                 <aside className="lesson-reader__outline">
@@ -490,12 +518,7 @@ export default function CourseDetail() {
                   </ul>
                 </aside>
                 <article className="lesson-reader__content">
-                  {selectedLesson.content && <div className="lesson-content-body">{selectedLesson.content}</div>}
-                  {selectedLesson.resource_url && (
-                    <a href={selectedLesson.resource_url} target="_blank" rel="noreferrer" className="lesson-resource">
-                      Open learning resource ↗
-                    </a>
-                  )}
+                  <LessonBody lesson={selectedLesson} referenceLinks={course.reference_links} />
                   <div className="lesson-reader__actions">
                     <Button type="button" variant="ghost" size="sm" disabled={lessonProgressById.get(selectedLesson.id) === 'complete'}>
                       {lessonProgressById.get(selectedLesson.id) === 'complete' ? 'Mark incomplete' : 'Mark complete'}

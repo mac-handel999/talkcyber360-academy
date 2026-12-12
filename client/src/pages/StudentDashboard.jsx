@@ -18,6 +18,7 @@ import {
   Drawer,
 } from '../components/ui'
 import { userAvatarColor, userInitials } from '../lib/avatar'
+import LessonBody from '../components/LessonBody'
 import { getPricing, getCoursePlans, formatPrice } from '../config/pricing'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -834,15 +835,7 @@ export default function StudentDashboard() {
                                 </Button>
                               </div>
                               <div className="lesson-content">
-                                {lesson.image_url && (
-                                  <img className="lesson-image" src={lesson.image_url} alt={lesson.image_alt || lesson.title} />
-                                )}
-                                {lesson.content && <p>{lesson.content}</p>}
-                                {lesson.resource_url && (
-                                  <a href={lesson.resource_url} target="_blank" rel="noreferrer">
-                                    Open learning resource <span aria-hidden="true">↗</span>
-                                  </a>
-                                )}
+                                <LessonBody lesson={lesson} referenceLinks={course.reference_links} />
                               </div>
                             </div>
                           ))}
