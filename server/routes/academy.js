@@ -820,4 +820,25 @@ router.get('/schedule/reminders', async (req, res, next) => {
   }
 })
 
+// Public stats for the landing page (no session required).
+router.get('/stats', async (req, res, next) => {
+  try {
+    const [profiles, courses, badges] = await Promise.all([
+      req.supabase.from('profiles').select('id, role'),
+      req.supabase.from('courses').select('id, level'),
+      req.supabase.from('module_badges').select('id'),
+    ])
+    const learners = (profiles.data || []).filter((p) => p.role === 'student').length
+    const tracks = new Set((courses.data || []).map((c) => c.level).filter(Boolean)).size
+    return res.json({
+      learners,
+      tracks,
+      courses: (courses.data || []).length,
+      badges: (badges.data || []).length,
+    })
+  } catch (error) {
+    return next(error)
+  }
+})
+
 export default router
