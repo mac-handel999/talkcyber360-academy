@@ -153,7 +153,7 @@ export default function Shell({ children }) {
       {isStaff && <DropdownItem onClick={() => { closeAllOverlays(); navigate('/instructor') }}>Instructor Portal</DropdownItem>}
       <DropdownItem onClick={() => { closeAllOverlays(); navigate('/leaderboard') }}>Leaderboard</DropdownItem>
       <div style={{ height: 1, background: 'var(--border)', margin: '8px 0' }} />
-      <DropdownItem onClick={() => { closeAllOverlays(); signOut() }}>Sign out</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); signOut().then(() => navigate('/login', { replace: true })) }}>Sign out</DropdownItem>
     </div>
   )
 
