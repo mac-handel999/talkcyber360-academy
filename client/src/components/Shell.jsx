@@ -59,7 +59,6 @@ export default function Shell({ children }) {
   const { user, profile, signOut, loading } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [megaOpen, setMegaOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -97,17 +96,6 @@ export default function Shell({ children }) {
     closeAllOverlays()
     setNotificationsOpen(true)
   }, [closeAllOverlays])
-
-  useEffect(() => {
-    const handleResize = () => setSidebarOpen(false)
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSidebarOpen(false), 0)
-    return () => window.clearTimeout(timer)
-  }, [location.pathname])
 
   useEffect(() => {
     const handleKey = (e) => {
@@ -156,11 +144,7 @@ export default function Shell({ children }) {
   }, [isStaff, location.pathname])
 
   const handleMenu = () => {
-    if (window.innerWidth >= 1024) {
-      setCollapsed((c) => !c)
-    } else {
-      setSidebarOpen((o) => !o)
-    }
+    setCollapsed((c) => !c)
   }
 
   const userMenuItems = (
@@ -232,25 +216,14 @@ export default function Shell({ children }) {
     <div className={`app-shell${collapsed ? ' app-shell--rail' : ''}`}>
       <AnnouncementBanner />
 
-      {/* Mobile sidebar overlay — only while open and below 1024px */}
-      {sidebarOpen && window.innerWidth < 1024 && (
-        <div
-          className="shell-overlay"
-          onClick={() => setSidebarOpen(false)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setSidebarOpen(false) }}
-          role="presentation"
-          tabIndex={-1}
-        />
-      )}
-
-      {/* Sidebar — fixed icon rail/full on desktop, off-screen drawer on mobile */}
-      <aside
-        className={[
-          'sidebar',
-          collapsed ? 'sidebar--collapsed' : '',
-          sidebarOpen && window.innerWidth < 1024 ? 'sidebar--open' : '',
-        ].filter(Boolean).join(' ')}
-      >
+      {/* Sidebar — desktop only (>= 1024px). Hidden on mobile; the footer nav bar handles navigation. */}
+      {window.innerWidth >= 1024 && (
+        <aside
+          className={[
+            'sidebar',
+            collapsed ? 'sidebar--collapsed' : '',
+          ].filter(Boolean).join(' ')}
+        >
         <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16, height: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
@@ -265,7 +238,7 @@ export default function Shell({ children }) {
                   variant={item.active ? 'primary' : 'ghost'}
                   size="sm"
                   fullWidth
-                  onClick={() => { navigate(item.href); setSidebarOpen(false); setCollapsed(false) }}
+                  onClick={() => { navigate(item.href); setCollapsed(false) }}
                   style={{ justifyContent: 'flex-start', textAlign: 'left' }}
                 >
                   <SvgIcon name={item.icon} size={20} stroke={1.5} style={{ marginRight: 8, opacity: 0.85 }} />
@@ -284,20 +257,23 @@ export default function Shell({ children }) {
             </div>
           </div>
         </div>
-      </aside>
+        </aside>
+      )}
 
       <div className={`shell-body ${collapsed ? 'shell-body--collapsed' : ''}`}>
         <header className="topbar">
           <div className="topbar-left">
-            <button
-              type="button"
-              className="shell-menu-toggle"
-              onClick={handleMenu}
-              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-              aria-expanded={!collapsed}
-            >
-              <SvgIcon name="Menu" size={20} stroke={1.5} />
-            </button>
+            {window.innerWidth >= 1024 && (
+              <button
+                type="button"
+                className="shell-menu-toggle"
+                onClick={handleMenu}
+                aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+                aria-expanded={!collapsed}
+              >
+                <SvgIcon name="Menu" size={20} stroke={1.5} />
+              </button>
+            )}
             <Link to="/" className="topbar-brand" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, marginRight: 16 }}>
               <img src="/assets/talkcyber360-wordmark.png" alt="TalkCyber360 Academy" style={{ height: 28, width: 'auto' }} />
               <span className="topbar-brand-text">TalkCyber360</span>
