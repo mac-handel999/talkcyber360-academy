@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '../lib/api'
 import {
   Button,
-  Badge,
   Card,
   EmptyState,
   Avatar,
@@ -56,7 +55,7 @@ export default function Credentials() {
     try {
       const url = `${window.location.origin}/certificates/${publicId}`
       await navigator.clipboard.writeText(url)
-    } catch (err) {
+    } catch {
       // clipboard unavailable; ignore
     } finally {
       setCopying((prev) => {
@@ -76,7 +75,7 @@ export default function Credentials() {
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
-    } catch (err) {
+    } catch {
       // ignore
     }
   }, [])
@@ -243,17 +242,8 @@ export default function Credentials() {
                             {new Date(certificate.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
                           </time>
                         </div>
-                        <Badge
-                          variant={
-                            status === 'approved'
-                              ? 'success'
-                              : status === 'rejected'
-                                ? 'danger'
-                                : status === 'pending_review'
-                                  ? 'warning'
-                                  : 'neutral'
-                          }
-                          className="certificate-status"
+                        <span
+                          className={`certificate-status certificate-status--${status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : status === 'pending_review' ? 'warning' : 'neutral'}`}
                         >
                           {status === 'approved'
                             ? 'Approved'
@@ -262,7 +252,7 @@ export default function Credentials() {
                               : status === 'pending_review'
                                 ? 'Pending review'
                                 : 'In progress'}
-                        </Badge>
+                        </span>
                       </div>
 
                       {status === 'rejected' && certificate.rejection_reason && (
@@ -331,7 +321,6 @@ export default function Credentials() {
             <div className="verification-links">
               {[...badges, ...certificates.filter((c) => c.status === 'approved')].map((credential) => {
                 const publicId = credential.public_id
-                const type = credential.student_id ? 'badge' : 'certificate'
                 const isBadge = !credential.courses
                 const url = `${window.location.origin}/certificates/${publicId}`
                 return (
