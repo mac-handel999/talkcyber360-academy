@@ -841,4 +841,47 @@ router.get('/stats', async (req, res, next) => {
   }
 })
 
+// GET /academy/profile/me — current student's own profile.
+router.get('/profile/me', requireAuth, async (req, res, next) => {
+  try {
+    const { data, error } = await req.supabase
+      .from('profiles')
+      .select('id, email, full_name, username, student_reg_no, role, avatar_url, bio, created_at')
+      .eq('id', req.user.id)
+      .maybeSingle()
+    if (error) return next(error)
+    if (!data) return res.status(404).json({ error: 'Profile not found.' })
+    return res.json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+// PATCH /academy/profile/me — update the current student's own profile fields.
+router.patch('/profile/me', requireAuth, async (req, res, next) => {
+  try {
+    const { full_name, username, bio, avatar_url } = req.body || {}
+    const updates = {}
+    if (typeof full_name === 'string') updates.full_name = full_name.trim() || null
+    if (typeof username === 'string') updates.username = username.trim() || null
+    if (typeof bio === 'string') updates.bio = bio.trim() || null
+    if (typeof avatar_url === 'string') updates.avatar_url = avatar_url.trim() || null
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'No updatable fields provided.' })
+    }
+
+    const { data, error } = await req.supabase
+      .from('profiles')
+      .update(updates)
+      .eq('id', req.user.id)
+      .select('id, email, full_name, username, student_reg_no, role, avatar_url, bio, created_at')
+      .single()
+    if (error) return next(error)
+    return res.json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
 export default router

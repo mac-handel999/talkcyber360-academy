@@ -18,10 +18,10 @@ const GROUPS = [
   {
     title: 'Profile',
     items: [
-      { label: 'Update Profile', href: '/dashboard', icon: 'User' },
+      { label: 'Update Profile', href: '/profile', icon: 'User' },
       { label: 'Badges & Certificates', href: '/credentials', icon: 'Award' },
-      { label: 'Learning History', href: '/dashboard', icon: 'BookOpen' },
-      { label: 'Transcript', href: '/dashboard', icon: 'BookOpen' },
+      { label: 'Learning History', href: '/history', icon: 'BookOpen' },
+      { label: 'Transcript', href: '/transcript', icon: 'BookOpen' },
     ],
   },
   {

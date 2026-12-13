@@ -33,7 +33,7 @@ export default function AnnouncementBanner() {
 
   const dismiss = useCallback(() => {
     const next = new Set(dismissed)
-    next.add(item.id)
+    next.add(item?.id)
     setDismissed(next)
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]))
@@ -42,7 +42,7 @@ export default function AnnouncementBanner() {
     }
     const nextIndex = Math.min(index, Math.max(0, visible.length - 2))
     setIndex(nextIndex)
-  }, [dismissed, item.id, index, visible.length])
+  }, [dismissed, item?.id, index, visible.length])
 
   const prev = useCallback(() => setIndex((i) => (i === 0 ? visible.length - 1 : i - 1)), [visible.length])
   const next = useCallback(() => setIndex((i) => (i === visible.length - 1 ? 0 : i + 1)), [visible.length])

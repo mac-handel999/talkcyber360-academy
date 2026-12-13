@@ -1,4 +1,4 @@
-import { useState, useCallback, useId, forwardRef } from 'react'
+import React, { useState, useCallback, useId, forwardRef } from 'react'
 
 export const Tabs = forwardRef(({ defaultValue, value, onValueChange, children, className, ...props }, ref) => {
   const [active, setActive] = useState(defaultValue)
@@ -50,7 +50,7 @@ export const Tab = forwardRef(({ value, children, selected, onSelect, className,
 })
 Tab.displayName = 'Tab'
 
-export const TabPanel = forwardRef(({ value, children, selected, className, ...props }, ref) => {
+export const TabPanel = forwardRef(({ children, selected, className, ...props }, ref) => {
   const id = useId()
   return (
     <div
