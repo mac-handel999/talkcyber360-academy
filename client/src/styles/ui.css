@@ -6378,6 +6378,12 @@
   background: var(--surface-elevated);
 }
 
+.ui-megamenu__link--active {
+  border-color: var(--accent);
+  background: var(--accent-surface);
+  color: var(--accent-strong);
+}
+
 .ui-megamenu__footer {
   padding: var(--space-3) var(--space-6);
   border-top: 1px solid var(--border);

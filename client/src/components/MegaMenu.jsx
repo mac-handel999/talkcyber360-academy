@@ -144,7 +144,7 @@ export default function MegaMenu({ open, onOpenChange }) {
             <p className="ui-megamenu__panel-title">Featured courses</p>
             <div className="ui-megamenu__cards">
               {FEATURED.map((c) => (
-                <Link key={c.title} to={active('/courses') ? '/courses' : '/courses'} className="ui-megamenu__card" onClick={close}>
+                <Link key={c.title} to="/courses" className="ui-megamenu__card" onClick={close}>
                   <div className="ui-megamenu__card-icon">
                     <SvgIcon name={c.icon} size={22} stroke={2} />
                   </div>
@@ -177,7 +177,7 @@ export default function MegaMenu({ open, onOpenChange }) {
               <ul className="ui-megamenu__list">
                 {LINKS.map((l) => (
                   <li key={l.label} className="ui-megamenu__list-item">
-                    <Link to={l.href} className="ui-megamenu__link" onClick={close} activeClassName="ui-megamenu__link--active" end>
+                    <Link to={l.href} className={`ui-megamenu__link ${active(l.href) ? 'ui-megamenu__link--active' : ''}`} onClick={close}>
                       <SvgIcon name={l.icon} size={16} stroke={2} />
                       <span>{l.label}</span>
                       {active(l.href) && <span className="ui-megamenu__list-note">current</span>}
