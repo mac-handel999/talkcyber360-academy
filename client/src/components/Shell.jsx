@@ -27,6 +27,14 @@ const SIDEBAR_ITEMS = [
   { key: 'inbox', label: 'Inbox', href: '/dashboard', icon: 'Mail' },
 ]
 
+const MOBILE_NAV_ITEMS = [
+  { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'LayoutDashboard' },
+  { key: 'courses', label: 'My Courses', href: '/dashboard', icon: 'LayoutList' },
+  { key: 'badges', label: 'Badges', href: '/credentials', icon: 'Award' },
+  { key: 'leaderboard', label: 'Leaderboard', href: '/leaderboard', icon: 'TrendingUp' },
+  { key: 'profile', label: 'Profile', href: '/profile', icon: 'User' },
+]
+
 const STAFF_ITEMS = [
   { key: 'manage-courses', label: 'Manage Courses', href: '/instructor', icon: 'Settings' },
   { key: 'submissions', label: 'Submissions & Grading', href: '/instructor', icon: 'FileText' },
@@ -140,6 +148,12 @@ export default function Shell({ children }) {
     if (isStaff) return [...base, ...STAFF_ITEMS.map((item) => ({ ...item, active: activeKey === item.key }))]
     return base
   }, [activeKey, isStaff])
+
+  const mobileNavItems = useMemo(() => {
+    const items = [...MOBILE_NAV_ITEMS]
+    if (isStaff) items.splice(3, 0, { key: 'instructor', label: 'Instructor', href: '/instructor', icon: 'Settings' })
+    return items.map((item) => ({ ...item, active: location.pathname === item.href || location.pathname.startsWith(item.href + '/') }))
+  }, [isStaff, location.pathname])
 
   const handleMenu = () => {
     if (window.innerWidth >= 1024) {
@@ -401,6 +415,24 @@ export default function Shell({ children }) {
         </main>
 
         {notificationsPanel}
+
+        {/* Mobile footer nav bar — icon + text buttons on small screens */}
+        {window.innerWidth < 1024 && (
+          <nav className="mobile-footer-nav" aria-label="Main navigation">
+            {mobileNavItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className={`mobile-footer-item ${item.active ? 'mobile-footer-item--active' : ''}`}
+                onClick={() => { navigate(item.href) }}
+              >
+                <SvgIcon name={item.icon} size={20} stroke={1.5} />
+                <span className="mobile-footer-label">{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+
       </div>
 
       {megaOpen && <MegaMenu open={megaOpen} onOpenChange={setMegaOpen} />}
