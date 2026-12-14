@@ -370,9 +370,8 @@ export default function Shell({ children }) {
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={openProfile}
-                aria-haspopup="true"
-                aria-expanded={profileOpen}
+                onClick={() => { closeAllOverlays(); navigate('/profile') }}
+                aria-label="View profile"
               >
                 <Avatar src="" alt={displayName} size="sm" status={true} className="header-avatar" />
                 <span className="topbar-username" style={{ marginLeft: 6, fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>{displayName}</span>
