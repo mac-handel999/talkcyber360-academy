@@ -70,6 +70,7 @@ export default function InstructorDashboard() {
   const [success, setSuccess] = useState('')
   const [statusFilter, setStatusFilter] = useState('pending')
   const [assignmentFilter, setAssignmentFilter] = useState('all')
+  const [lessonImageFile, setLessonImageFile] = useState(null)
 
   const [draft, setDraft] = useState({ title: '', description: '', due_date: '', course_id: '' })
   const [courseDraft, setCourseDraft] = useState({ course_code: '', course_name: '' })

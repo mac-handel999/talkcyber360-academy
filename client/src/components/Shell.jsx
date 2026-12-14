@@ -62,8 +62,9 @@ const LANGUAGES = [
 ]
 
 export default function Shell({ children }) {
-  const { i18n } = useTranslation()
+  const [searchScope, setSearchScope] = useState('all')
   const { user, profile, signOut, loading } = useAuth()
+  const { i18n } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
@@ -73,11 +74,11 @@ export default function Shell({ children }) {
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifLoading, setNotifLoading] = useState(false)
-  const [searchScope, setSearchScope] = useState('all')
-  const [language, setLanguage] = useState(() => {
-    try { return localStorage.getItem('academy-language') || 'en' } catch { return 'en' }
-  })
-  const languages = LANGUAGES
+  const language = (i18n.language || 'en').slice(0, 2)
+  const setLanguage = (lang) => {
+    i18n.changeLanguage(lang)
+    try { localStorage.setItem('academy-language', lang) } catch { /* ignore */ }
+  }
 
   const isStaff = useMemo(() => {
     const role = profile?.role
@@ -131,7 +132,10 @@ export default function Shell({ children }) {
   }
 
   useEffect(() => {
-    if (user) loadNotifications()
+    if (user) {
+      const id = setTimeout(() => loadNotifications(), 0)
+      return () => clearTimeout(id)
+    }
   }, [user])
 
   const activeKey = useMemo(() => {
@@ -325,7 +329,7 @@ export default function Shell({ children }) {
                   const lang = e.target.value
                   setLanguage(lang)
                   i18n.changeLanguage(lang)
-                  try { localStorage.setItem('academy-language', lang) } catch {}
+                  try { localStorage.setItem('academy-language', lang) } catch { /* ignore */ }
                 }}
                 aria-label="Language"
                 className="lang-select"
@@ -386,7 +390,7 @@ export default function Shell({ children }) {
                 const root = document.documentElement
                 const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
                 root.dataset.theme = next
-                try { localStorage.setItem('academy-theme', next) } catch {}
+                try { localStorage.setItem('academy-theme', next) } catch { /* ignore */ }
               }}
               aria-label={document.documentElement.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               title={document.documentElement.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
