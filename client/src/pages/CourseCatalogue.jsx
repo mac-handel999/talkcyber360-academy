@@ -10,7 +10,7 @@ import {
   ToastContainer,
   useToast,
 } from '../components/ui'
-import { getPricing, getCoursePlans, formatPrice } from '../config/pricing'
+import { getPricing, getCoursePlans, formatPrice, isFreeCourse } from '../config/pricing'
 import LoadError from '../components/LoadError'
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
@@ -110,6 +110,11 @@ export default function CourseCatalogue() {
     })
 
     list.sort((a, b) => {
+      // Free courses first by default
+      const aFree = isFreeCourse(a.course_code)
+      const bFree = isFreeCourse(b.course_code)
+      if (aFree !== bFree) return aFree ? -1 : 1
+
       if (sort === 'newest') {
         return new Date(b.created_at || 0) - new Date(a.created_at || 0)
       }
