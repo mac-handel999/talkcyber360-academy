@@ -19,7 +19,7 @@ create table if not exists public.registered_students (
 );
 
 create index if not exists idx_registered_students_reg_no on public.registered_students(reg_no);
-create index if not exists idx_registered_students_course on public.registered_students(course_id);
+create index if not exists idx_registered_students_course on public.reE12FF9gistered_students(course_id);
 
 alter table public.registered_students enable row level security;
 
