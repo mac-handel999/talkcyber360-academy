@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -51,11 +52,17 @@ const SCOPES = [
 
 const LANGUAGES = [
   { label: 'English', value: 'en' },
-  { label: 'Español', value: 'es' },
-  { label: 'Français', value: 'fr' },
+  { label: 'French', value: 'fr' },
+  { label: 'Spanish', value: 'es' },
+  { label: 'Hausa', value: 'ha' },
+  { label: 'Yoruba', value: 'yo' },
+  { label: 'Igbo', value: 'ig' },
+  { label: 'Nigerian Pidgin', value: 'pcm' },
+  { label: 'Swahili', value: 'sw' },
 ]
 
 export default function Shell({ children }) {
+  const { i18n } = useTranslation()
   const { user, profile, signOut, loading } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
@@ -67,7 +74,7 @@ export default function Shell({ children }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifLoading, setNotifLoading] = useState(false)
   const [searchScope, setSearchScope] = useState('all')
-  const [language, setLanguage] = useState('en')
+  const languages = LANGUAGES
 
   const isStaff = useMemo(() => {
     const role = profile?.role
@@ -128,6 +135,9 @@ export default function Shell({ children }) {
     const path = location.pathname
     if (path.startsWith('/instructor')) return 'manage-courses'
     if (path === '/leaderboard') return 'leaderboard'
+    if (path.startsWith('/courses')) return 'catalogue'
+    if (path === '/credentials') return 'badges'
+    if (path === '/profile' || path === '/history' || path === '/transcript') return 'dashboard'
     return 'dashboard'
   }, [location.pathname])
 
@@ -274,10 +284,6 @@ export default function Shell({ children }) {
                 <SvgIcon name="Menu" size={20} stroke={1.5} />
               </button>
             )}
-            <Link to="/" className="topbar-brand" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, marginRight: 16 }}>
-              <img src="/assets/talkcyber360-wordmark.png" alt="TalkCyber360 Academy" style={{ height: 28, width: 'auto' }} />
-              <span className="topbar-brand-text">TalkCyber360</span>
-            </Link>
             <Button type="button" variant="outline" size="sm" onClick={openMega} aria-expanded={megaOpen} aria-haspopup="true">
               <SvgIcon name="Menu" size={16} stroke={2} style={{ marginRight: 6 }} /> Explore
             </Button>
@@ -312,7 +318,12 @@ export default function Shell({ children }) {
               <SvgIcon name="GlobeLang" size={16} stroke={1.5} style={{ color: 'var(--text-muted)' }} />
               <select
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                onChange={(e) => {
+                  const lang = e.target.value
+                  setLanguage(lang)
+                  i18n.changeLanguage(lang)
+                  try { localStorage.setItem('academy-language', lang) } catch {}
+                }}
                 aria-label="Language"
                 className="lang-select"
               >
@@ -364,7 +375,7 @@ export default function Shell({ children }) {
               </Dropdown>
             </div>
 
-            <button
+            <Button
               type="button"
               variant="ghost"
               size="sm"
@@ -372,17 +383,13 @@ export default function Shell({ children }) {
                 const root = document.documentElement
                 const next = root.dataset.theme === 'dark' ? 'light' : 'dark'
                 root.dataset.theme = next
-                localStorage.setItem('academy-theme', next)
+                try { localStorage.setItem('academy-theme', next) } catch {}
               }}
               aria-label={document.documentElement.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title="Toggle theme"
+              title={document.documentElement.dataset.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             >
-              {document.documentElement.dataset.theme === 'dark' ? (
-                <SvgIcon name="Sun" size={18} stroke={1.5} />
-              ) : (
-                <SvgIcon name="Moon" size={18} stroke={1.5} />
-              )}
-            </button>
+              <SvgIcon name={document.documentElement.dataset.theme === 'dark' ? 'Sun' : 'Moon'} size={18} stroke={1.5} />
+            </Button>
           </div>
         </header>
 

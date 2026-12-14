@@ -6021,12 +6021,15 @@
 }
 
 .topbar-lang {
-  margin-right: 6;
+  margin-right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .lang-select {
   height: 28px;
-  width: 64px;
-  padding: 0 6px;
+  min-width: 80px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
