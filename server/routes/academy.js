@@ -841,6 +841,29 @@ router.get('/stats', async (req, res, next) => {
   }
 })
 
+// Public read-only course list for the landing page (no session required).
+// Safe fields only: no instructor internals, no plan pricing (from config).
+router.get('/courses', async (req, res, next) => {
+  try {
+    const { data, error } = await req.supabase
+      .from('courses')
+      .select('id, course_code, course_name, description, level, estimated_hours, thumbnail_url')
+      .order('course_name')
+    if (error) return next(error)
+    return res.json((data || []).map((c) => ({
+      id: c.id,
+      course_code: c.course_code,
+      course_name: c.course_name,
+      description: c.description || '',
+      level: c.level || 'Beginner',
+      estimated_hours: c.estimated_hours || 0,
+      thumbnail_url: c.thumbnail_url || null,
+    })))
+  } catch (error) {
+    return next(error)
+  }
+})
+
 // GET /academy/profile/me — current student's own profile.
 router.get('/profile/me', requireAuth, async (req, res, next) => {
   try {
