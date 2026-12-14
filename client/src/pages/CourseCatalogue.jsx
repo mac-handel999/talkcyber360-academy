@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiFetch } from '../lib/api'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Button,
   Badge,
@@ -17,6 +17,7 @@ const LEVELS = ['Beginner', 'Intermediate', 'Advanced']
 
 export default function CourseCatalogue() {
   const { push: pushToast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [courses, setCourses] = useState([])
   const [modules, setModules] = useState([])
   const [enrollments, setEnrollments] = useState([])
@@ -28,7 +29,7 @@ export default function CourseCatalogue() {
   const [filterType, setFilterType] = useState('all') // all | free | paid
   const [filterLevel, setFilterLevel] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all') // all | in_progress | completed
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(searchParams.get('search') || '')
   const [sort, setSort] = useState('newest') // newest | price | level
 
   const loadCatalogue = useCallback(async () => {
@@ -54,8 +55,18 @@ export default function CourseCatalogue() {
   }, [pushToast])
 
   useEffect(() => {
-    void loadCatalogue()
+    const id = setTimeout(() => void loadCatalogue(), 0)
+    return () => clearTimeout(id)
   }, [loadCatalogue])
+
+  // Sync local search state when URL search params change externally (e.g. from header search)
+  useEffect(() => {
+    const urlSearch = searchParams.get('search') || ''
+    if (urlSearch !== search) {
+      const id = setTimeout(() => setSearch(urlSearch), 0)
+      return () => clearTimeout(id)
+    }
+  }, [searchParams, search])
 
   // Module count per course
   const moduleCountByCourse = useMemo(() => {
@@ -230,7 +241,16 @@ export default function CourseCatalogue() {
               type="search"
               placeholder="Search courses…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value
+                setSearch(val)
+                setSearchParams((prev) => {
+                  const next = new URLSearchParams(prev)
+                  if (val) next.set('search', val)
+                  else next.delete('search')
+                  return next
+                })
+              }}
               className="search-input"
             />
           </div>

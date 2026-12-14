@@ -98,11 +98,6 @@ export default function Shell({ children }) {
     setMegaOpen(true)
   }, [closeAllOverlays])
 
-  const openProfile = useCallback(() => {
-    closeAllOverlays()
-    setProfileOpen(true)
-  }, [closeAllOverlays])
-
   const openNotifications = useCallback(() => {
     closeAllOverlays()
     setNotificationsOpen(true)
@@ -312,15 +307,27 @@ export default function Shell({ children }) {
                 placeholder="Search courses, lessons, quizzes…"
                 className="search-input"
                 spellCheck={false}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const q = e.currentTarget.value.trim()
+                    if (q) navigate(`/courses?search=${encodeURIComponent(q)}`)
+                  }
+                }}
               />
               <SvgIcon name="Search" size={16} stroke={1.5} style={{ position: 'absolute', left: 70, color: 'var(--text-muted)' }} />
             </div>
           </div>
 
           <div className="topbar-right">
-            <a href="/dashboard" className="topbar-tab" style={{ textDecoration: 'none', color: 'var(--text-secondary)' }}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate('/dashboard')}
+              aria-label="My Learning"
+            >
               My Learning
-            </a>
+            </Button>
 
             <div className="topbar-lang" style={{ display: 'flex', alignItems: 'center', gap: 2, marginRight: 10 }}>
               <SvgIcon name="GlobeLang" size={16} stroke={1.5} style={{ color: 'var(--text-muted)' }} />
