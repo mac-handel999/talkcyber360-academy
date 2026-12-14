@@ -24,6 +24,7 @@ create index if not exists idx_registered_students_course on public.registered_s
 alter table public.registered_students enable row level security;
 
 -- Staff only: read
+drop policy if exists "registered_students_select_staff" on public.registered_students;
 create policy "registered_students_select_staff" on public.registered_students
   for select using (
     exists (
@@ -34,6 +35,7 @@ create policy "registered_students_select_staff" on public.registered_students
   );
 
 -- Staff only: insert
+drop policy if exists "registered_students_insert_staff" on public.registered_students;
 create policy "registered_students_insert_staff" on public.registered_students
   for insert with check (
     exists (
@@ -44,6 +46,7 @@ create policy "registered_students_insert_staff" on public.registered_students
   );
 
 -- Staff only: update
+drop policy if exists "registered_students_update_staff" on public.registered_students;
 create policy "registered_students_update_staff" on public.registered_students
   for update using (
     exists (
@@ -54,6 +57,7 @@ create policy "registered_students_update_staff" on public.registered_students
   );
 
 -- Staff only: delete
+drop policy if exists "registered_students_delete_staff" on public.registered_students;
 create policy "registered_students_delete_staff" on public.registered_students
   for delete using (
     exists (
