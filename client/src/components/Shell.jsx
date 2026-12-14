@@ -74,6 +74,9 @@ export default function Shell({ children }) {
   const [unreadCount, setUnreadCount] = useState(0)
   const [notifLoading, setNotifLoading] = useState(false)
   const [searchScope, setSearchScope] = useState('all')
+  const [language, setLanguage] = useState(() => {
+    try { return localStorage.getItem('academy-language') || 'en' } catch { return 'en' }
+  })
   const languages = LANGUAGES
 
   const isStaff = useMemo(() => {
