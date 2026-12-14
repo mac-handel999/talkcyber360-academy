@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import StaffOnly from '../pages/StaffOnly'
 
 export function isStaffRole(role) {
   return role === 'instructor_admin' || role === 'instructor' || role === 'admin'
@@ -21,10 +22,18 @@ export function RequireRole({ roles, children }) {
 
   if (loading) return <LoadingShell />
   if (!profile || !roles.includes(profile.role)) {
-    if (isStaffRole(profile?.role)) {
-      return <Navigate to="/instructor" replace />
-    }
-    return <Navigate to="/dashboard" replace />
+    return <StaffOnly />
+  }
+  return children || <Outlet />
+}
+
+// Redirects staff users away from /dashboard to /instructor.
+export function RedirectIfStaff({ children }) {
+  const { profile, loading } = useAuth()
+
+  if (loading) return <LoadingShell />
+  if (isStaffRole(profile?.role)) {
+    return <Navigate to="/instructor" replace />
   }
   return children || <Outlet />
 }

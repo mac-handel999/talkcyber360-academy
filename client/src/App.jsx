@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
-import RequireAuth, { RequireRole, HomeRedirect } from './components/RouteGuards'
+import RequireAuth, { RequireRole, RedirectIfStaff, HomeRedirect } from './components/RouteGuards'
 import ErrorBoundary from './components/ErrorBoundary'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
@@ -19,6 +19,8 @@ import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import HistoryPage from './pages/HistoryPage'
 import TranscriptPage from './pages/TranscriptPage'
+import StaffOnly from './pages/StaffOnly'
+import InstructorSection from './pages/InstructorSection'
 
 export default function App() {
   return (
@@ -40,7 +42,11 @@ export default function App() {
                 </RequireAuth>
               }
             >
-              <Route path="/dashboard" element={<ErrorBoundary><StudentDashboard /></ErrorBoundary>} />
+              <Route path="/dashboard" element={
+                <RedirectIfStaff>
+                  <ErrorBoundary><StudentDashboard /></ErrorBoundary>
+                </RedirectIfStaff>
+              } />
               <Route path="/courses" element={<ErrorBoundary><CourseCatalogue /></ErrorBoundary>} />
               <Route path="/courses/:courseId" element={<ErrorBoundary><CourseDetail /></ErrorBoundary>} />
               <Route path="/courses/:courseId/learn/:lessonId" element={<ErrorBoundary><LessonReader /></ErrorBoundary>} />
@@ -51,14 +57,20 @@ export default function App() {
               <Route path="/settings" element={<ErrorBoundary><SettingsPage /></ErrorBoundary>} />
               <Route path="/history" element={<ErrorBoundary><HistoryPage /></ErrorBoundary>} />
               <Route path="/transcript" element={<ErrorBoundary><TranscriptPage /></ErrorBoundary>} />
-              <Route
-                path="/instructor"
-                element={
-                  <RequireRole roles={['instructor_admin', 'instructor', 'admin']}>
-                    <ErrorBoundary><InstructorDashboard /></ErrorBoundary>
-                  </RequireRole>
-                }
-              />
+              <Route path="/instructor" element={
+                <RequireRole roles={['instructor_admin', 'instructor', 'admin']}>
+                  <Routes>
+                    <Route index element={<ErrorBoundary><InstructorDashboard /></ErrorBoundary>} />
+                    <Route path="courses" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="registrations" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="enrollments" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="submissions" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="certificates" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="announcements" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="*" element={<StaffOnly />} />
+                  </Routes>
+                </RequireRole>
+              } />
               <Route path="*" element={<HomeRedirect />} />
             </Route>
           </Routes>
