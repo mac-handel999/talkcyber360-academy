@@ -32,8 +32,8 @@ function pluralize(count, unit) {
 }
 
 function shortId(id) {
-  if (!id) return '—'
-  return String(id).slice(0, 4)
+  if (!id) return '000000'
+  return String(id).slice(0, 6)
 }
 
 function learnerLabel(username, id) {
