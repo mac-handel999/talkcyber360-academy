@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import { Button, Skeleton } from '../components/ui'
 import LoadError from '../components/LoadError'
 import { safePublicLabel } from '../lib/displayName'
+import { useAuth } from '../context/AuthContext'
 
 export default function ProfilePage() {
+  const navigate = useNavigate()
+  const { signOut } = useAuth()
   const [profile, setProfile] = useState(null)
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const [deleteInput, setDeleteInput] = useState('')
 
   const fullNameRef = useRef(null)
   const usernameRef = useRef(null)
@@ -190,7 +196,44 @@ export default function ProfilePage() {
                 <Button type="button" variant="primary" size="md" onClick={() => setEditing(true)}>
                   Edit profile
                 </Button>
+                <Button type="button" variant="outline" size="md" onClick={() => { signOut().then(() => navigate('/login', { replace: true })) }}>
+                  Sign out
+                </Button>
+                <Button type="button" variant="outline" size="md" onClick={() => navigate('/settings')}>
+                  Account settings
+                </Button>
+                <Button type="button" variant="danger" size="md" onClick={() => setDeleteConfirm(true)}>
+                  Delete my account
+                </Button>
               </div>
+              {deleteConfirm && (
+                <div className="delete-confirm" style={{ marginTop: 16, padding: 16, border: '1px solid var(--border)', borderRadius: 8 }}>
+                  <p style={{ margin: 0, marginBottom: 8, color: 'var(--text-primary)' }}>
+                    This action is permanent. Type <strong>DELETE</strong> to confirm.
+                  </p>
+                  <input
+                    type="text"
+                    value={deleteInput}
+                    onChange={(e) => setDeleteInput(e.target.value)}
+                    placeholder="Type DELETE"
+                    style={{ padding: 8, width: '100%', marginBottom: 8 }}
+                  />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => { setDeleteConfirm(false); setDeleteInput('') }}>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      disabled={deleteInput !== 'DELETE'}
+                      onClick={() => { alert('Account deletion requires backend support.'); setDeleteConfirm(false); setDeleteInput('') }}
+                    >
+                      Confirm delete
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

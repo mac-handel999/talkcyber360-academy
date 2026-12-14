@@ -16,6 +16,7 @@ import CourseDetail from './pages/CourseDetail'
 import LessonReader from './pages/LessonReader'
 import QuizPage from './pages/QuizPage'
 import ProfilePage from './pages/ProfilePage'
+import SettingsPage from './pages/SettingsPage'
 import HistoryPage from './pages/HistoryPage'
 import TranscriptPage from './pages/TranscriptPage'
 
@@ -47,6 +48,7 @@ export default function App() {
               <Route path="/credentials" element={<ErrorBoundary><Credentials /></ErrorBoundary>} />
               <Route path="/leaderboard" element={<ErrorBoundary><Leaderboard /></ErrorBoundary>} />
               <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
+              <Route path="/settings" element={<ErrorBoundary><SettingsPage /></ErrorBoundary>} />
               <Route path="/history" element={<ErrorBoundary><HistoryPage /></ErrorBoundary>} />
               <Route path="/transcript" element={<ErrorBoundary><TranscriptPage /></ErrorBoundary>} />
               <Route

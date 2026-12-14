@@ -167,6 +167,7 @@ export default function Shell({ children }) {
   const userMenuItems = (
     <div style={{ padding: 12 }}>
       <DropdownItem onClick={() => { closeAllOverlays(); navigate('/dashboard') }}>My Dashboard</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/profile') }}>My Profile</DropdownItem>
       {isStaff && <DropdownItem onClick={() => { closeAllOverlays(); navigate('/instructor') }}>Instructor Portal</DropdownItem>}
       <DropdownItem onClick={() => { closeAllOverlays(); navigate('/leaderboard') }}>Leaderboard</DropdownItem>
       <div style={{ height: 1, background: 'var(--border)', margin: '8px 0' }} />
