@@ -11,10 +11,7 @@ import {
   Tabs,
   Tab,
   TabPanel,
-  Modal,
-  QuizPlayer,
 } from '../components/ui'
-import LessonBody from '../components/LessonBody'
 import LoadError from '../components/LoadError'
 import { getPricing, getCoursePlans, computeExpiry, formatPrice } from '../config/pricing'
 
@@ -42,9 +39,6 @@ export default function CourseDetail() {
   const [enrolling, setEnrolling] = useState(false)
   const [activeTab, setActiveTab] = useState('overview')
   const [openModuleId, setOpenModuleId] = useState(null)
-  const [selectedLessonId, setSelectedLessonId] = useState(null)
-  const [quizPlayerOpen, setQuizPlayerOpen] = useState(false)
-  const [selectedQuiz, setSelectedQuiz] = useState(null)
 
   const loadCourse = useCallback(async () => {
     if (!courseId) return
@@ -96,10 +90,6 @@ export default function CourseDetail() {
       setEnrolling(false)
       setError(err.message || 'Enrollment failed.')
     }
-  }
-
-  async function handleQuizComplete() {
-    await loadCourse()
   }
 
   useEffect(() => {
@@ -172,9 +162,6 @@ export default function CourseDetail() {
   const firstLesson = courseLessons.length > 0 ? courseLessons[0] : null
   const isFirstLessonFreePreview = !isFree && firstLesson && courseLessons.indexOf(firstLesson) === 0
 
-  // Lesson selected for reading view
-  const selectedLesson = courseLessons.find((l) => l.id === selectedLessonId)
-
   // Determine if a lesson is locked
   const isLessonLocked = (lesson) => {
     if (isFree || activeEnrollment) return false
@@ -234,7 +221,7 @@ export default function CourseDetail() {
           <div className="enroll-free">
             <p>Start learning, free — no payment required.</p>
             <Button variant="primary" size="sm" fullWidth onClick={() => {
-              setSelectedLessonId(firstLesson?.id || null)
+              if (firstLesson) navigate(`/courses/${courseId}/learn/${firstLesson.id}`)
             }}>
               Start learning
             </Button>
@@ -247,11 +234,11 @@ export default function CourseDetail() {
                 Renew / Extend
               </Button>
             ) : (
-              <Button variant="primary" size="sm" fullWidth onClick={() => {
-                setSelectedLessonId(firstLesson?.id || null)
-              }}>
-                Continue learning
-              </Button>
+            <Button variant="primary" size="sm" fullWidth onClick={() => {
+              if (firstLesson) navigate(`/courses/${courseId}/learn/${firstLesson.id}`)
+            }}>
+              Continue learning
+            </Button>
             )}
             <p className="enroll-days">Access expires in {daysLeft} day{daysLeft !== 1 ? 's' : ''}</p>
           </div>
@@ -265,10 +252,8 @@ export default function CourseDetail() {
         ) : expiredEnrollment ? (
           <div className="enroll-expired">
             <p>Enrollment expired.</p>
-            <Button variant="primary" size="sm" fullWidth onClick={() => {
-              setSelectedLessonId(null)
-            }}>
-              Renew / Extend
+            <Button variant="primary" size="sm" fullWidth onClick={() => {}}>
+              Renew access
             </Button>
           </div>
         ) : (
@@ -309,7 +294,6 @@ export default function CourseDetail() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <Tab value="overview">Overview</Tab>
           <Tab value="curriculum">Curriculum</Tab>
-          <Tab value="quizzes">Quizzes</Tab>
           <Tab value="resources">Resources</Tab>
 
           <TabPanel value="overview">
@@ -390,8 +374,7 @@ export default function CourseDetail() {
                                       className="lesson-link"
                                       onClick={() => {
                                         if (locked && !isFirstFreePreview) return
-                                        setSelectedLessonId(lesson.id)
-                                        setActiveTab('overview')
+                                        navigate(`/courses/${courseId}/learn/${lesson.id}`)
                                       }}
                                       disabled={locked && !isFirstFreePreview}
                                     >
@@ -407,7 +390,7 @@ export default function CourseDetail() {
                                 const locked = isLessonLocked(firstLesson) && !isFirstLessonFreePreview
                                 return (
                                   <div key={quiz.id} className="lesson-item quiz-item">
-                                    <button type="button" className="lesson-link" disabled={locked}>
+                                    <button type="button" className="lesson-link" disabled={locked} onClick={() => { if (!locked) navigate(`/courses/${courseId}/quiz/${quiz.id}`) }}>
                                       <span className="lesson-status">⟁</span>
                                       <span className="lesson-title">{quiz.title}</span>
                                       {locked && <span className="lesson-lock">Enroll to unlock</span>}
@@ -418,47 +401,6 @@ export default function CourseDetail() {
                             </div>
                           </div>
                         )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-            </section>
-          </TabPanel>
-
-          <TabPanel value="quizzes">
-            <section className="tab-section">
-              <h2>Quizzes</h2>
-              {courseQuizzes.length === 0 ? (
-                <EmptyState icon="⟁" title="No quizzes" description="This course has no published quizzes." />
-              ) : (
-                <div className="quiz-list">
-                  {courseQuizzes.map((quiz) => {
-                    const attemptsUsed = quiz.attempts?.length || 0
-                    const passed = quiz.attempts?.some((a) => a.score * 100 >= quiz.total_questions * 70)
-                    const status = passed ? 'passed' : attemptsUsed > 0 ? 'in_progress' : 'not_started'
-                    const locked = isLessonLocked(firstLesson) && !isFirstLessonFreePreview
-                    return (
-                      <div
-                        key={quiz.id}
-                        className={`quiz-item ${status} ${locked ? 'locked' : 'clickable'}`}
-                        onClick={!locked && canAccess ? () => { setSelectedQuiz(quiz); setQuizPlayerOpen(true) } : undefined}
-                      >
-                        <div className="quiz-info">
-                          <h4>{quiz.is_pop_quiz ? 'Pop-up · ' : ''}{quiz.title}</h4>
-                          <p>{quiz.questions?.length || 0} questions · {quiz.pass_percent ? `${quiz.pass_percent}% to pass · ` : ''}{quiz.max_attempts} max attempts</p>
-                        </div>
-                        <div className="quiz-status">
-                          {locked ? (
-                            <Badge variant="neutral">Locked</Badge>
-                          ) : passed ? (
-                            <Badge variant="success">Passed</Badge>
-                          ) : attemptsUsed > 0 ? (
-                            <Badge variant="warning">{attemptsUsed}/{quiz.max_attempts} attempts</Badge>
-                          ) : (
-                            <Badge variant="neutral">Not started</Badge>
-                          )}
-                        </div>
                       </div>
                     )
                   })}
@@ -493,70 +435,7 @@ export default function CourseDetail() {
             </section>
           </TabPanel>
         </Tabs>
-
-        {/* Lesson reading view (overlay when a lesson is selected) */}
-        {selectedLesson && canAccess && (
-          <Modal open={true} onOpenChange={(open) => { if (!open) setSelectedLessonId(null) }}>
-            <div className="lesson-reader">
-              <div className="lesson-reader__header">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedLessonId(null)}>
-                  ← Back to course
-                </Button>
-                <h3>{selectedLesson.title}</h3>
-                {selectedLesson.estimated_minutes && (
-                  <span className="lesson-minutes-badge">{selectedLesson.estimated_minutes} min</span>
-                )}
-              </div>
-              <div className="lesson-reader__body">
-                <aside className="lesson-reader__outline">
-                  <h4>Contents</h4>
-                  <ul>
-                    {courseLessons.map((l) => {
-                      const status = lessonProgressById.get(l.id) || (isLessonLocked(l) ? 'locked' : 'not_started')
-                      return (
-                        <li key={l.id} className={`lesson-outline-item ${status === 'complete' ? 'complete' : ''}`}>
-                          <button
-                            type="button"
-                            className="lesson-outline-link"
-                            onClick={() => setSelectedLessonId(l.id)}
-                            disabled={isLessonLocked(l)}
-                          >
-                            <span className="lesson-outline-status">{lessonStatusIcon(status)}</span>
-                            {l.title}
-                          </button>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </aside>
-                <article className="lesson-reader__content">
-                  <LessonBody lesson={selectedLesson} referenceLinks={course.reference_links} />
-                  <div className="lesson-reader__actions">
-                    <Button type="button" variant="ghost" size="sm" disabled={lessonProgressById.get(selectedLesson.id) === 'complete'}>
-                      {lessonProgressById.get(selectedLesson.id) === 'complete' ? 'Mark incomplete' : 'Mark complete'}
-                    </Button>
-                    <ProgressBar value={100} label="Lesson" />
-                  </div>
-                </article>
-              </div>
-            </div>
-          </Modal>
-        )}
-
-        {!selectedLesson && !canAccess && !isFree && (
-          <div className="course-locked">
-            <EmptyState icon="🔒" title="Enroll to access this course" description="Select a plan above to unlock all lessons and quizzes." />
-          </div>
-        )}
       </main>
-      {quizPlayerOpen && selectedQuiz && (
-        <QuizPlayer
-          quiz={selectedQuiz}
-          open
-          onOpenChange={setQuizPlayerOpen}
-          onComplete={handleQuizComplete}
-        />
-      )}
     </div>
   )
 }

@@ -12,6 +12,8 @@ import StudentDashboard from './pages/StudentDashboard'
 import InstructorDashboard from './pages/InstructorDashboard'
 import CourseCatalogue from './pages/CourseCatalogue'
 import CourseDetail from './pages/CourseDetail'
+import LessonReader from './pages/LessonReader'
+import QuizPage from './pages/QuizPage'
 import ProfilePage from './pages/ProfilePage'
 import HistoryPage from './pages/HistoryPage'
 import TranscriptPage from './pages/TranscriptPage'
@@ -38,6 +40,8 @@ export default function App() {
             <Route path="/dashboard" element={<StudentDashboard />} />
             <Route path="/courses" element={<CourseCatalogue />} />
             <Route path="/courses/:courseId" element={<CourseDetail />} />
+            <Route path="/courses/:courseId/learn/:lessonId" element={<LessonReader />} />
+            <Route path="/courses/:courseId/quiz/:quizId" element={<QuizPage />} />
             <Route path="/credentials" element={<Credentials />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/profile" element={<ProfilePage />} />
