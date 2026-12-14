@@ -884,4 +884,97 @@ router.patch('/profile/me', requireAuth, async (req, res, next) => {
   }
 })
 
+
+// GET /academy/registrations — list registered students (staff only)
+router.get('/registrations', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { data, error } = await req.supabase
+      .from('registered_students')
+      .select('*, courses(course_code, course_name), course_plans(duration_months, price_usd)')
+      .order('created_at', { ascending: false })
+    if (error) return next(error)
+    return res.json(data || [])
+  } catch (error) {
+    return next(error)
+  }
+})
+
+// POST /academy/registrations — add a single registered student (staff only)
+router.post('/registrations', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { reg_no, full_name, email, course_id, plan_id, payment_status, payment_reference, amount_paid, currency } = req.body || {}
+    if (!reg_no || !full_name || !course_id) {
+      return res.status(400).json({ error: 'reg_no, full_name, and course_id are required.' })
+    }
+    const { data, error } = await req.supabase
+      .from('registered_students')
+      .insert({
+        reg_no: reg_no.trim(),
+        full_name: full_name.trim(),
+        email: email ? email.trim() : null,
+        course_id,
+        plan_id: plan_id || null,
+        payment_status: payment_status || 'pending',
+        payment_reference: payment_reference || null,
+        amount_paid: amount_paid || null,
+        currency: currency || 'USD',
+        registered_by: req.user.id,
+      })
+      .select()
+      .single()
+    if (error) {
+      if (/duplicate key/i.test(error.message)) {
+        return res.status(409).json({ error: 'This registration number already exists.' })
+      }
+      return next(error)
+    }
+    return res.status(201).json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+// PATCH /academy/registrations/:id — update payment status, reference, etc. (staff only)
+router.patch('/registrations/:id', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { payment_status, payment_reference, amount_paid, currency } = req.body || {}
+    const updates = {}
+    if (payment_status) updates.payment_status = payment_status
+    if (payment_reference !== undefined) updates.payment_reference = payment_reference
+    if (amount_paid !== undefined) updates.amount_paid = amount_paid
+    if (currency) updates.currency = currency
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'No updatable fields provided.' })
+    }
+
+    const { data, error } = await req.supabase
+      .from('registered_students')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single()
+    if (error) return next(error)
+    return res.json(data)
+  } catch (error) {
+    return next(error)
+  }
+})
+
+// DELETE /academy/registrations/:id — revoke/delete (staff only)
+router.delete('/registrations/:id', requireAuth, requireStaff, async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { error } = await req.supabase
+      .from('registered_students')
+      .delete()
+      .eq('id', id)
+    if (error) return next(error)
+    return res.json({ ok: true })
+  } catch (error) {
+    return next(error)
+  }
+})
+
 export default router

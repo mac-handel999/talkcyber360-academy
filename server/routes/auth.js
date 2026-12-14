@@ -48,6 +48,23 @@ router.post('/signup', signupLimiter, async (req, res, next) => {
       return res.status(400).json({ error: 'Student registration number is required and must be 80 characters or fewer.' })
     }
 
+    // Validate registration number against registered_students table
+    const { data: regRecord, error: regError } = await req.supabase
+      .from('registered_students')
+      .select('id, course_id, plan_id, payment_status, used_by, amount_paid, currency')
+      .eq('reg_no', studentRegNo.trim())
+      .maybeSingle()
+
+    if (regError || !regRecord) {
+      return res.status(400).json({ error: 'Invalid registration number. Please contact your instructor.' })
+    }
+    if (regRecord.payment_status !== 'paid') {
+      return res.status(400).json({ error: 'This registration number has not been paid yet. Please complete payment first.' })
+    }
+    if (regRecord.used_by) {
+      return res.status(400).json({ error: 'This registration number has already been used.' })
+    }
+
     const appUrl = getAppUrl()
     const { data, error } = await req.supabase.auth.admin.generateLink({
       type: 'signup',
@@ -100,6 +117,42 @@ router.post('/signup', signupLimiter, async (req, res, next) => {
           : 'We could not send your verification email. Please try again later.',
         ...(emailError.retryAfter ? { retry_after: emailError.retryAfter } : {}),
       })
+    }
+
+    // Mark registration number as used and create active enrollment
+    try {
+      await req.supabase
+        .from('registered_students')
+        .update({ used_by: data.user.id, used_at: new Date().toISOString() })
+        .eq('id', regRecord.id)
+
+      const planId = regRecord.plan_id
+      const courseId = regRecord.course_id
+      let durationMonths = 3
+      if (planId) {
+        const { data: plan } = await req.supabase
+          .from('course_plans')
+          .select('duration_months')
+          .eq('id', planId)
+          .single()
+        if (plan?.duration_months) durationMonths = plan.duration_months
+      }
+      const startsAt = new Date()
+      const expiresAt = new Date(startsAt)
+      expiresAt.setMonth(expiresAt.getMonth() + durationMonths)
+
+      await req.supabase.from('enrollments').insert({
+        student_id: data.user.id,
+        course_id: courseId,
+        plan_id: planId,
+        duration_months: durationMonths,
+        price_paid_usd: regRecord.amount_paid || 0,
+        status: 'active',
+        starts_at: startsAt.toISOString(),
+        expires_at: expiresAt.toISOString(),
+      })
+    } catch (enrollmentError) {
+      console.error('Could not create enrollment after signup:', enrollmentError)
     }
 
     return res.status(202).json({ message: 'Verification email sent. Check your inbox to activate your account.' })
