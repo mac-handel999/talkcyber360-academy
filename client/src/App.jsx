@@ -23,6 +23,7 @@ import HelpPage from './pages/HelpPage'
 import FeedbackPage from './pages/FeedbackPage'
 import StaffOnly from './pages/StaffOnly'
 import InstructorSection from './pages/InstructorSection'
+import InstructorRegistrations from './pages/InstructorRegistrations'
 
 export default function App() {
   return (
@@ -66,7 +67,7 @@ export default function App() {
                   <Routes>
                     <Route index element={<ErrorBoundary><InstructorDashboard /></ErrorBoundary>} />
                     <Route path="courses" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
-                    <Route path="registrations" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
+                    <Route path="registrations" element={<ErrorBoundary><InstructorRegistrations /></ErrorBoundary>} />
                     <Route path="enrollments" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
                     <Route path="submissions" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />
                     <Route path="certificates" element={<ErrorBoundary><InstructorSection /></ErrorBoundary>} />

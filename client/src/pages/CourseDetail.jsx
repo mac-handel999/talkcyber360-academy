@@ -93,7 +93,8 @@ export default function CourseDetail() {
   }
 
   useEffect(() => {
-    void loadCourse()
+    const id = setTimeout(() => void loadCourse(), 0)
+    return () => clearTimeout(id)
   }, [loadCourse])
 
   if (loading) {
@@ -289,6 +290,21 @@ export default function CourseDetail() {
           </div>
         )}
       </aside>
+
+      {!isFree && !activeEnrollment && !pendingEnrollment && !expiredEnrollment && (
+        <section className="how-to-enroll-panel" style={{ marginTop: 24, padding: 20, border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', background: 'var(--surface-raised)' }}>
+          <h3 style={{ marginBottom: 12, color: 'var(--text-primary)', fontSize: 'var(--text-lg)' }}>How to enroll</h3>
+          <ol style={{ margin: 0, paddingLeft: 20, color: 'var(--text-secondary)', lineHeight: 1.8, fontSize: 'var(--text-sm)' }}>
+            <li>Contact an instructor and complete your payment.</li>
+            <li>Receive your registration number from the instructor.</li>
+            <li>Sign up with your registration number.</li>
+            <li>Start learning immediately.</li>
+          </ol>
+          <p style={{ marginTop: 12, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
+            Payments are made manually (bank transfer or mobile money). Use your registration number as the payment reference.
+          </p>
+        </section>
+      )}
 
       <main className="course-detail-main">
         <Tabs value={activeTab} onValueChange={setActiveTab}>

@@ -64,7 +64,7 @@ const LANGUAGES = [
 export default function Shell({ children }) {
   const [searchScope, setSearchScope] = useState('all')
   const { user, profile, signOut, loading } = useAuth()
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const location = useLocation()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
@@ -144,16 +144,16 @@ export default function Shell({ children }) {
   }, [location.pathname])
 
   const navItems = useMemo(() => {
-    const base = SIDEBAR_ITEMS.map((item) => ({ ...item, active: activeKey === item.key }))
-    if (isStaff) return [...base, ...STAFF_ITEMS.map((item) => ({ ...item, active: activeKey === item.key }))]
+    const base = SIDEBAR_ITEMS.map((item) => ({ ...item, active: activeKey === item.key, label: t(`nav.${item.key}`) }))
+    if (isStaff) return [...base, ...STAFF_ITEMS.map((item) => ({ ...item, active: activeKey === item.key, label: t(`nav.${item.key}`) }))]
     return base
-  }, [activeKey, isStaff])
+  }, [activeKey, isStaff, t])
 
   const mobileNavItems = useMemo(() => {
-    const items = [...MOBILE_NAV_ITEMS]
-    if (isStaff) items.splice(3, 0, { key: 'instructor', label: 'Instructor', href: '/instructor', icon: 'Settings' })
+    const items = [...MOBILE_NAV_ITEMS].map((item) => ({ ...item, label: t(`nav.${item.key}`) }))
+    if (isStaff) items.splice(3, 0, { key: 'instructor', label: t('nav.instructorPortal'), href: '/instructor', icon: 'Settings' })
     return items.map((item) => ({ ...item, active: location.pathname === item.href || location.pathname.startsWith(item.href + '/') }))
-  }, [isStaff, location.pathname])
+  }, [isStaff, location.pathname, t])
 
   const handleMenu = () => {
     setCollapsed((c) => !c)
@@ -161,25 +161,25 @@ export default function Shell({ children }) {
 
   const userMenuItems = (
     <div style={{ padding: 12 }}>
-      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/dashboard') }}>My Dashboard</DropdownItem>
-      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/profile') }}>My Profile</DropdownItem>
-      {isStaff && <DropdownItem onClick={() => { closeAllOverlays(); navigate('/instructor') }}>Instructor Portal</DropdownItem>}
-      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/leaderboard') }}>Leaderboard</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/dashboard') }}>{t('nav.dashboard')}</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/profile') }}>{t('nav.profile')}</DropdownItem>
+      {isStaff && <DropdownItem onClick={() => { closeAllOverlays(); navigate('/instructor') }}>{t('nav.instructorPortal')}</DropdownItem>}
+      <DropdownItem onClick={() => { closeAllOverlays(); navigate('/leaderboard') }}>{t('nav.leaderboard')}</DropdownItem>
       <div style={{ height: 1, background: 'var(--border)', margin: '8px 0' }} />
-      <DropdownItem onClick={() => { closeAllOverlays(); signOut().then(() => navigate('/login', { replace: true })) }}>Sign out</DropdownItem>
+      <DropdownItem onClick={() => { closeAllOverlays(); signOut().then(() => navigate('/login', { replace: true })) }}>{t('nav.signOut')}</DropdownItem>
     </div>
   )
 
   const notificationsPanel = (
     <Drawer open={notificationsOpen} onOpenChange={setNotificationsOpen} side="right">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-        <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700 }}>Notifications</h2>
+        <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 700 }}>{t('shell.notifications')}</h2>
         <span style={{ marginLeft: 'auto', fontSize: '0.78rem', color: 'var(--text-muted)' }}>{notifications.length} items</span>
       </div>
       {notifLoading ? (
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>Loading…</div>
       ) : notifications.length === 0 ? (
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>You're all caught up.</div>
+        <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>{t('shell.notificationsEmpty')}</div>
       ) : (
         <div style={{ maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {notifications.map((item) => (
@@ -300,7 +300,7 @@ export default function Shell({ children }) {
                 className="search-scope"
                 aria-label="Search scope"
               >
-                {SCOPES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                {SCOPES.map((s) => <option key={s.value} value={s.value}>{t(`common.${s.label.toLowerCase()}`)}</option>)}
               </select>
               <input
                 type="search"
@@ -324,9 +324,9 @@ export default function Shell({ children }) {
               variant="ghost"
               size="sm"
               onClick={() => navigate('/dashboard')}
-              aria-label="My Learning"
+              aria-label={t('nav.myLearning')}
             >
-              My Learning
+              {t('nav.myLearning')}
             </Button>
 
             <div className="topbar-lang" style={{ display: 'flex', alignItems: 'center', gap: 2, marginRight: 10 }}>
@@ -355,8 +355,8 @@ export default function Shell({ children }) {
               type="button"
               className="topbar-help"
               onClick={() => navigate('/dashboard')}
-              aria-label="Help"
-              title="Help"
+              aria-label={t('shell.help')}
+              title={t('shell.help')}
             >
               <SvgIcon name="QuestionMark" size={18} stroke={1.5} />
             </button>
@@ -367,7 +367,7 @@ export default function Shell({ children }) {
               onClick={openNotifications}
               onKeyDown={(e) => { if (e.key === 'Enter') openNotifications() }}
               className="topbar-bell"
-              aria-label={unreadCount > 0 ? `${unreadCount} notifications` : 'Notifications'}
+              aria-label={unreadCount > 0 ? `${unreadCount} ${t('shell.notifications')}` : t('shell.notifications')}
               aria-haspopup="true"
               aria-expanded={notificationsOpen}
             >
@@ -383,11 +383,11 @@ export default function Shell({ children }) {
                 variant="ghost"
                 size="sm"
                 onClick={() => { closeAllOverlays(); navigate('/profile') }}
-                aria-label="View profile"
+                aria-label={t('nav.profile')}
               >
                 <Avatar src="" alt={displayName} size="sm" status={true} className="header-avatar" />
                 <span className="topbar-username" style={{ marginLeft: 6, fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>{displayName}</span>
-                <span style={{ marginLeft: 4, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{profile?.role || 'student'}</span>
+                <span style={{ marginLeft: 4, fontSize: '0.7rem', color: 'var(--text-muted)' }}>{t(`common.${profile?.role || 'student'}`)}</span>
               </Button>
               <Dropdown open={profileOpen} onOpenChange={setProfileOpen} align="right">
                 {userMenuItems}
