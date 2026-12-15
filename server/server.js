@@ -41,6 +41,16 @@ app.use((req, res, next) => {
   next()
 })
 
+// In Vercel services mode the /api prefix is part of the path forwarded by
+// the top-level rewrite. Strip it so Express routes (mounted without /api)
+// match in both production and local development.
+app.use((req, res, next) => {
+  if (req.url.startsWith('/api/') || req.url === '/api') {
+    req.url = req.url.replace(/^\/api/, '') || '/'
+  }
+  next()
+})
+
 app.get('/health', (req, res) => res.json({ ok: true }))
 
 app.use('/auth', authRoutes)

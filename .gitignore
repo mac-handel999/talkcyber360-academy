@@ -33,3 +33,4 @@ node_modules
 *.sln
 *.sw?
 *.local
+.vercel
