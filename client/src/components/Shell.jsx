@@ -137,7 +137,7 @@ export default function Shell({ children }) {
     const path = location.pathname
     if (path.startsWith('/instructor')) return 'manage-courses'
     if (path === '/leaderboard') return 'leaderboard'
-    if (path.startsWith('/courses')) return 'catalogue'
+    if (path === '/courses' || path.startsWith('/courses/')) return 'courses'
     if (path === '/credentials') return 'badges'
     if (path === '/profile' || path === '/history' || path === '/transcript') return 'dashboard'
     return 'dashboard'
@@ -341,8 +341,13 @@ export default function Shell({ children }) {
                 }}
                 aria-label="Language"
                 className="lang-select"
+                style={{ minWidth: 90 }}
               >
-                {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+                {LANGUAGES.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}
+                  </option>
+                ))}
               </select>
             </div>
 

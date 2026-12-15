@@ -19,6 +19,8 @@ import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import HistoryPage from './pages/HistoryPage'
 import TranscriptPage from './pages/TranscriptPage'
+import HelpPage from './pages/HelpPage'
+import FeedbackPage from './pages/FeedbackPage'
 import StaffOnly from './pages/StaffOnly'
 import InstructorSection from './pages/InstructorSection'
 
@@ -57,6 +59,8 @@ export default function App() {
               <Route path="/settings" element={<ErrorBoundary><SettingsPage /></ErrorBoundary>} />
               <Route path="/history" element={<ErrorBoundary><HistoryPage /></ErrorBoundary>} />
               <Route path="/transcript" element={<ErrorBoundary><TranscriptPage /></ErrorBoundary>} />
+              <Route path="/help" element={<ErrorBoundary><HelpPage /></ErrorBoundary>} />
+              <Route path="/feedback" element={<ErrorBoundary><FeedbackPage /></ErrorBoundary>} />
               <Route path="/instructor" element={
                 <RequireRole roles={['instructor_admin', 'instructor', 'admin']}>
                   <Routes>

@@ -409,7 +409,7 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="courses-grid">
-            {filteredCourses.length === 0 ? (
+            {!Array.isArray(filteredCourses) || filteredCourses.length === 0 ? (
               <EmptyState icon="◈" title="No courses found" description="Try adjusting the filter or check back soon." />
             ) : (
               filteredCourses.map((course) => {

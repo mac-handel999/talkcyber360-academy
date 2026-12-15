@@ -1,11 +1,12 @@
 /* ==========================================================================
    TalkCyber360 Academy — ProfileDrawer
-   Slides from the right: avatar + name + Logout, grouped links.
-   Name + role only, never email.
+   Slides from the right: avatar + name + role + sign out, grouped links.
+   Name + role only, never email. Backdrop closes on outside click / Esc.
    ========================================================================== */
 
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { SvgIcon } from './ui/icons'
 
 const GROUPS = [
@@ -25,22 +26,17 @@ const GROUPS = [
     ],
   },
   {
-    title: 'Language',
-    items: [
-      { label: 'English (US)', href: '/dashboard', icon: 'GlobeLang' },
-    ],
-  },
-  {
     title: 'Support',
     items: [
-      { label: 'Help', href: '/dashboard', icon: 'Share2' },
-      { label: 'Feedback', href: '/dashboard', icon: 'Share2' },
+      { label: 'Help', href: '/help', icon: 'Share2' },
+      { label: 'Feedback', href: '/feedback', icon: 'Share2' },
     ],
   },
 ]
 
 export default function ProfileDrawer({ open, onOpenChange, profile }) {
   const navigate = useNavigate()
+  const { signOut } = useAuth()
   const displayName = (profile && profile.username) || 'Learner'
   const role = (profile && profile.role) || 'student'
 
@@ -55,6 +51,16 @@ export default function ProfileDrawer({ open, onOpenChange, profile }) {
   if (!open) return null
 
   const isStaff = role === 'instructor_admin' || role === 'instructor' || role === 'admin'
+
+  const handleSignOut = async () => {
+    close()
+    try {
+      await signOut()
+      navigate('/login', { replace: true })
+    } catch {
+      navigate('/login', { replace: true })
+    }
+  }
 
   return (
     <>
@@ -82,7 +88,7 @@ export default function ProfileDrawer({ open, onOpenChange, profile }) {
               {isStaff && <span className="ui-profile__badge">Staff</span>}
             </div>
           </div>
-          <button type="button" className="ui-profile__signout" onClick={() => { close(); window.location.href = '/dashboard' }}>
+          <button type="button" className="ui-profile__signout" onClick={handleSignOut}>
             <SvgIcon name="LogOut" size={16} stroke={2} /> Sign out
           </button>
         </div>

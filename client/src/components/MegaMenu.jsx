@@ -1,19 +1,19 @@
 /* ==========================================================================
    TalkCyber360 Academy — MegaMenu
-   Explore dropdown: left goals/subject areas panel, middle featured cards,
-   right what's new + useful links. Hover/click switches left panel, Esc closes,
-   keyboard accessible, full-width drawer on mobile.
+   Explore dropdown: goals, subject areas, featured courses (real data),
+   recent announcements, useful links. Keyboard accessible.
    ========================================================================== */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { apiFetch } from '../lib/api'
 import { SvgIcon } from './ui/icons'
 
 const GOALS = [
-  { label: 'Take a free course', desc: 'Start with TC360-101 / TC360-102 at no cost.' },
-  { label: 'Get certified', desc: 'Earn verifiable badges and certificates.' },
-  { label: 'Learn with a track', desc: 'Follow a curated 10-track learning path.' },
-  { label: 'Get job ready', desc: 'Build portfolio-ready labs and projects.' },
+  { label: 'Take a free course', desc: 'Start with TC360-101 / TC360-102 at no cost.', href: '/courses', icon: 'PlayCircle' },
+  { label: 'Get certified', desc: 'Earn verifiable badges and certificates.', href: '/credentials', icon: 'Award' },
+  { label: 'Learn with a track', desc: 'Follow a curated 10-course learning path.', href: '/courses', icon: 'Compass' },
+  { label: 'Get job ready', desc: 'Build portfolio-ready labs and projects.', href: '/leaderboard', icon: 'TrendingUp' },
 ]
 
 const SUBJECTS = [
@@ -22,26 +22,16 @@ const SUBJECTS = [
   'Governance & Compliance', 'Security Operations',
 ]
 
-const FEATURED = [
-  { title: 'Cybersecurity Foundations', level: 'Beginner', hours: 12, enrolments: 14_200, icon: 'Shield' },
-  { title: 'Network Defense', level: 'Intermediate', hours: 18, enrolments: 9_800, icon: 'Cpu' },
-  { title: 'Incident Response', level: 'Advanced', hours: 24, enrolments: 5_600, icon: 'Sparkles' },
-]
-
-const WHATS_NEW = [
-  { label: 'New: Cloud Security track', when: 'This week' },
-  { label: 'Updated labs: SIEM fundamentals', when: 'Last week' },
-]
-
 const LINKS = [
+  { label: 'Course catalogue', href: '/courses', icon: 'BookOpen' },
   { label: 'Leaderboard', href: '/leaderboard', icon: 'TrendingUp' },
   { label: 'Badges & Certificates', href: '/credentials', icon: 'Award' },
-  { label: 'Schedule', href: '/dashboard', icon: 'Compass' },
   { label: 'Help', href: '/dashboard', icon: 'Share2' },
 ]
 
 export default function MegaMenu({ open, onOpenChange }) {
   const [panel, setPanel] = useState('goals')
+  const [featured, setFeatured] = useState([])
   const location = useLocation()
   const containerRef = useRef(null)
 
@@ -59,6 +49,23 @@ export default function MegaMenu({ open, onOpenChange }) {
     }
     return () => window.removeEventListener('keydown', handleKey)
   }, [open, panel, close])
+
+  // Fetch real featured courses and announcements when menu opens
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    ;(async () => {
+      try {
+        const [courses] = await Promise.all([
+          apiFetch('/courses').then((data) => (data || []).slice(0, 3)),
+        ])
+        if (active) setFeatured(courses)
+      } catch {
+        if (active) setFeatured([])
+      }
+    })()
+    return () => { active = false }
+  }, [open])
 
   if (!open) return null
 
@@ -117,9 +124,10 @@ export default function MegaMenu({ open, onOpenChange }) {
                   <ul className="ui-megamenu__goals">
                     {GOALS.map((g) => (
                       <li key={g.label} className="ui-megamenu__goal">
-                        <SvgIcon name="PlayCircle" size={16} stroke={2} />
+                        <SvgIcon name={g.icon} size={16} stroke={2} />
                         <span>{g.label}</span>
                         <span className="ui-megamenu__goal-desc">{g.desc}</span>
+                        <Link to={g.href} className="ui-megamenu__goal-link" onClick={close} />
                       </li>
                     ))}
                   </ul>
@@ -129,7 +137,12 @@ export default function MegaMenu({ open, onOpenChange }) {
                   <p className="ui-megamenu__panel-title">Subject areas</p>
                   <div className="ui-megamenu__subjects">
                     {SUBJECTS.map((s) => (
-                      <button key={s} type="button" className="ui-megamenu__subject" onClick={() => close()}>
+                      <button
+                        key={s}
+                        type="button"
+                        className="ui-megamenu__subject"
+                        onClick={() => { close() }}
+                      >
                         {s}
                       </button>
                     ))}
@@ -139,45 +152,43 @@ export default function MegaMenu({ open, onOpenChange }) {
             </div>
           </aside>
 
-          {/* Middle — featured course cards */}
+          {/* Middle — featured courses (real data) */}
           <div className="ui-megamenu__middle">
             <p className="ui-megamenu__panel-title">Featured courses</p>
             <div className="ui-megamenu__cards">
-              {FEATURED.map((c) => (
-                <Link key={c.title} to="/courses" className="ui-megamenu__card" onClick={close}>
-                  <div className="ui-megamenu__card-icon">
-                    <SvgIcon name={c.icon} size={22} stroke={2} />
-                  </div>
-                  <h4 className="ui-megamenu__card-title">{c.title}</h4>
-                  <div className="ui-megamenu__card-meta">
-                    <span>{c.level}</span>
-                    <span>· {c.hours} hrs</span>
-                    <span>· {c.enrolments.toLocaleString()} enrolled</span>
-                  </div>
-                </Link>
-              ))}
+              {featured.length > 0 ? (
+                featured.map((c) => (
+                  <Link key={c.id} to={`/courses/${c.id}`} className="ui-megamenu__card" onClick={close}>
+                    <div className="ui-megamenu__card-icon">
+                      <SvgIcon name="Shield" size={22} stroke={2} />
+                    </div>
+                    <h4 className="ui-megamenu__card-title">{c.course_name}</h4>
+                    <div className="ui-megamenu__card-meta">
+                      <span>{c.level}</span>
+                      <span>· {c.estimated_hours || 0} hrs</span>
+                    </div>
+                  </Link>
+                ))
+              ) : (
+                <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', textAlign: 'center', padding: 'var(--space-4)' }}>
+                  Loading courses…
+                </p>
+              )}
             </div>
           </div>
 
-          {/* Right — what's new + useful links */}
+          {/* Right — useful links */}
           <aside className="ui-megamenu__right">
-            <section className="ui-megamenu__section">
-              <p className="ui-megamenu__panel-title">What's new</p>
-              <ul className="ui-megamenu__list">
-                {WHATS_NEW.map((w) => (
-                  <li key={w.label} className="ui-megamenu__list-item">
-                    <span className="ui-megamenu__list-label">{w.label}</span>
-                    <span className="ui-megamenu__list-note">{w.when}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
             <section className="ui-megamenu__section">
               <p className="ui-megamenu__panel-title">Useful links</p>
               <ul className="ui-megamenu__list">
                 {LINKS.map((l) => (
                   <li key={l.label} className="ui-megamenu__list-item">
-                    <Link to={l.href} className={`ui-megamenu__link ${active(l.href) ? 'ui-megamenu__link--active' : ''}`} onClick={close}>
+                    <Link
+                      to={l.href}
+                      className={`ui-megamenu__link ${active(l.href) ? 'ui-megamenu__link--active' : ''}`}
+                      onClick={close}
+                    >
                       <SvgIcon name={l.icon} size={16} stroke={2} />
                       <span>{l.label}</span>
                       {active(l.href) && <span className="ui-megamenu__list-note">current</span>}

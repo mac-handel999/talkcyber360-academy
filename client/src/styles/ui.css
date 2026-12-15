@@ -6040,7 +6040,7 @@
 }
 .lang-select {
   height: 28px;
-  min-width: 80px;
+  min-width: 100px;
   padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -6243,6 +6243,7 @@
   border-radius: var(--radius-md);
   background: var(--surface-raised);
   cursor: pointer;
+  position: relative;
 }
 .ui-megamenu__goal:hover {
   border-color: var(--border-hover);
@@ -6253,6 +6254,12 @@
   color: var(--text-secondary);
   margin-left: auto;
   max-width: 130px;
+}
+.ui-megamenu__goal-link {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
 }
 
 .ui-megamenu__subjects {
