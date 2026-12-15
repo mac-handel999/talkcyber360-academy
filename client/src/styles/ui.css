@@ -8416,5 +8416,46 @@
   filter: drop-shadow(0 20px 40px rgba(0,0,0,0.15));
 }
 
+/* ---------- Light theme: hardcoded dark values ---------- */
+[data-theme="light"] .missing-chip {
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+[data-theme="light"] .ml-item-overlay {
+  background: rgba(15, 23, 42, 0.35);
+}
+[data-theme="light"] .ml-item-level {
+  background: rgba(15, 23, 42, 0.55);
+}
+[data-theme="light"] .ui-announcement__nav {
+  border-color: rgba(15, 23, 42, 0.25);
+  background: rgba(15, 23, 42, 0.10);
+}
+[data-theme="light"] .ui-announcement__nav:hover {
+  background: rgba(15, 23, 42, 0.20);
+}
+[data-theme="light"] .ui-announcement__dismiss:hover {
+  background: rgba(15, 23, 42, 0.10);
+}
+[data-theme="light"] .badge-points {
+  background: rgba(15, 23, 42, 0.55);
+}
+[data-theme="light"] .badge-card__art {
+  background: var(--surface-raised);
+}
+[data-theme="light"] .profile-avatar-input {
+  background: rgba(15, 23, 42, 0.85);
+}
+
+/* ---------- Light theme: landing page ---------- */
+[data-theme="light"] .landing-header {
+  background: rgba(255, 255, 255, 0.8);
+  border-bottom-color: var(--border);
+}
+[data-theme="light"] .hero-svg {
+  filter: drop-shadow(0 20px 40px rgba(0,0,0,0.15));
+}
+
 
 
