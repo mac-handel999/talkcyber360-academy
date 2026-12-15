@@ -22,11 +22,19 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 )
 
-// CORS limited to the configured client URL.
-const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173'
+// CORS limited to the configured client URL, plus Vercel preview origins.
+const configuredClientUrl = process.env.CLIENT_URL || 'http://localhost:5173'
+const isPreview = process.env.VERCEL_ENV === 'preview'
 app.use(
   cors({
-    origin: allowedOrigin,
+    origin: (origin, callback) => {
+      // Same-origin requests (no Origin header) — /api calls are same-origin.
+      if (!origin) return callback(null, true)
+      if (origin === configuredClientUrl) return callback(null, true)
+      // Allow *.vercel.app preview origins only on preview deployments.
+      if (isPreview && origin.endsWith('.vercel.app')) return callback(null, true)
+      return callback(new Error(`Not allowed by CORS: ${origin}`))
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -51,7 +59,7 @@ app.use((req, res, next) => {
   next()
 })
 
-app.get('/health', (req, res) => res.json({ ok: true }))
+app.get('/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }))
 
 app.use('/auth', authRoutes)
 app.use('/emails', emailRoutes)
