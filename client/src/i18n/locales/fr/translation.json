@@ -170,5 +170,32 @@
     "noDescription": "Aucune description disponible",
     "contentMissing": "Le contenu de cette leçon est en préparation. Revenez bientôt.",
     "quizLocked": "Terminez toutes les leçons pour débloquer le quiz"
+  },
+  "contact": {
+    "academy": "TalkCyber360 Academy",
+    "company": "TalkCyber360",
+    "chatOnWhatsApp": "Chat on WhatsApp",
+    "whatsapp": "WhatsApp",
+    "whatsappGreeting": "Hello TalkCyber360 Academy, I have a question.",
+    "joinCommunity": "Join our WhatsApp community",
+    "joinCommunityShort": "Join the community",
+    "communityEyebrow": "Community",
+    "communityCardText": "Join the community to meet other students, ask questions and share progress.",
+    "emailUs": "Email us",
+    "emailSubject": "Question for TalkCyber360 Academy",
+    "linkedin": "LinkedIn",
+    "x": "X (Twitter)",
+    "facebook": "Facebook",
+    "youtube": "YouTube",
+    "website": "Website",
+    "needHelp": "Need help? Contact us",
+    "contactUs": "Contact us",
+    "talkToInstructor": "Talk to an instructor",
+    "shareEnrollmentContact": "Share enrollment contact",
+    "shareEnrollmentContactText": "Students can reach the academy on WhatsApp or by email to get a registration number and complete payment.",
+    "hours": "Support hours",
+    "allChannels": "All ways to reach us",
+    "faqLink": "See frequently asked questions",
+    "notConfigured": "Contact details are being updated. Please check back soon or visit the help page."
   }
 }

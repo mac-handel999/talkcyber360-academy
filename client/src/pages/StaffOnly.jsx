@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui'
 import { EmptyState } from '../components/ui'
+import SocialLinks from '../components/SocialLinks'
 
 export default function StaffOnly() {
   return (
@@ -17,6 +18,10 @@ export default function StaffOnly() {
         <Button variant="outline" size="md" asChild>
           <Link to="/leaderboard">Leaderboard</Link>
         </Button>
+      </div>
+      <div className="staff-only-contact">
+        <p>Need help? <Link to="/contact">Contact us</Link></p>
+        <SocialLinks variant="icons" scope="academy" size="sm" />
       </div>
     </div>
   )

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import { safePublicLabel } from '../lib/displayName'
+import SocialLinks from '../components/SocialLinks'
 
 export default function CredentialVerification() {
   const { publicId } = useParams()
@@ -49,6 +50,10 @@ export default function CredentialVerification() {
             Issued {new Date(credential.issued_at).toLocaleDateString(undefined, { dateStyle: 'long' })}
           </time>
           <small>Credential ID: {credential.public_id}</small>
+          <div className="cert-contact-footer">
+            <p>TalkCyber360 Academy</p>
+            <SocialLinks variant="icons" scope="academy" size="sm" />
+          </div>
         </section>
       )}
     </div>

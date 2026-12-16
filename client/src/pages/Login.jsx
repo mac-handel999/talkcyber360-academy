@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { isStaffRole } from '../components/RouteGuards'
-import { Button, Card, Avatar } from '../components/ui'
+import { Button } from '../components/ui'
+import SocialLinks from '../components/SocialLinks'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -101,6 +102,10 @@ export default function Login() {
         <p className="auth-switch">
           New to TalkCyber360 Academy? <Link to="/signup">Create an account</Link>
         </p>
+        <div className="auth-contact-help">
+          <p>Need help? <Link to="/contact">Contact us</Link></p>
+          <SocialLinks variant="buttons" scope="academy" channels={['whatsapp', 'email', 'whatsappCommunity']} />
+        </div>
         <p className="auth-security-note"><span>◈</span> Your account is protected with secure authentication.</p>
       </div>
     </section>

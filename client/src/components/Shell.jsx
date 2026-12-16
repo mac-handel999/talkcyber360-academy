@@ -16,6 +16,7 @@ import ErrorBoundary from './ErrorBoundary'
 import AnnouncementBanner from '../components/AnnouncementBanner'
 import MegaMenu from '../components/MegaMenu'
 import ProfileDrawer from '../components/ProfileDrawer'
+import SocialLinks from '../components/SocialLinks'
 
 const SIDEBAR_ITEMS = [
   { key: 'dashboard', label: 'Dashboard', href: '/dashboard', icon: 'LayoutDashboard' },
@@ -179,7 +180,11 @@ export default function Shell({ children }) {
       {notifLoading ? (
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>Loading…</div>
       ) : notifications.length === 0 ? (
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>{t('shell.notificationsEmpty')}</div>
+        <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-secondary)' }}>
+          <p style={{ margin: '0 0 12px' }}>{t('shell.notificationsEmpty')}</p>
+          <p style={{ margin: '0 0 12px' }}>{t('contact.communityCardText')}</p>
+          <SocialLinks variant="buttons" scope="academy" channels={['whatsappCommunity', 'whatsapp']} />
+        </div>
       ) : (
         <div style={{ maxHeight: 300, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {notifications.map((item) => (
@@ -260,6 +265,10 @@ export default function Shell({ children }) {
               )
             })}
           </nav>
+          <div className="sidebar-contact">
+            <SocialLinks variant="icons" scope="academy" size="sm" />
+            <SocialLinks variant="buttons" scope="academy" size="sm" channels={['whatsappCommunity']} />
+          </div>
           <div style={{ paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
             <Avatar src="" alt={displayName} size="md" status={true} className="sidebar-avatar" />
             <div className="sidebar-user-copy" style={{ flex: 1, minWidth: 0 }}>
@@ -415,6 +424,12 @@ export default function Shell({ children }) {
         <main className="main-content">
           <ErrorBoundary key={location.pathname}>{children ?? <Outlet />}</ErrorBoundary>
         </main>
+
+        <footer className="app-footer-bar">
+          <span>© {new Date().getFullYear()} TalkCyber360 Academy</span>
+          <SocialLinks variant="icons" scope="academy" size="sm" />
+          <Link to="/contact" className="footer-contact-link">{t('contact.contactUs')}</Link>
+        </footer>
 
         {notificationsPanel}
 

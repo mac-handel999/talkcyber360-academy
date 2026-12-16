@@ -15,6 +15,7 @@ import {
   Spinner,
 } from '../components/ui'
 import { isFreeCourse, formatPrice, getCoursePlans } from '../config/pricing'
+import SocialLinks from '../components/SocialLinks'
 
 const TRACKS = [
   { title: 'TC360-101', code: 'TC360-101', group: 'Foundations', free: true, hours: 4, level: 'Beginner' },
@@ -91,7 +92,7 @@ const FOOTER_LINKS = [
     group: 'Company',
     items: [
       { label: 'About us', href: '#' },
-      { label: 'Contact', href: '#' },
+      { label: 'Contact', href: '/contact' },
       { label: 'Instructor portal', href: '/instructor' },
     ],
   },
@@ -103,12 +104,6 @@ const FOOTER_LINKS = [
       { label: 'Refund policy', href: '#' },
     ],
   },
-]
-
-const SOCIALS = [
-  { label: 'Twitter', href: '#', icon: 'Mail' },
-  { label: 'LinkedIn', href: '#', icon: 'User' },
-  { label: 'GitHub', href: '#', icon: 'Lock' },
 ]
 
 function courseCardPrice(courseCode) {
@@ -581,6 +576,14 @@ export default function LandingPage() {
               <li>Sign up with your registration number.</li>
               <li>Start learning immediately.</li>
             </ol>
+            <div className="enroll-contact">
+              <SocialLinks
+                variant="buttons"
+                scope="academy"
+                channels={['whatsapp', 'email']}
+                message="Hello, I want to enroll in a TalkCyber360 Academy course. Please share the registration and payment details."
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -655,8 +658,16 @@ export default function LandingPage() {
                 <Link to={signedIn ? '/dashboard' : '/signup'}>Start with a free course</Link>
               </Button>
               <Button variant="outline" size="lg" asChild>
-                <Link to="/courses">Talk to an instructor</Link>
+                <Link to="/contact">Talk to an instructor</Link>
               </Button>
+            </div>
+            <div className="cta-contact">
+              <SocialLinks
+                variant="buttons"
+                scope="academy"
+                size="lg"
+                channels={['whatsapp', 'email', 'whatsappCommunity']}
+              />
             </div>
           </div>
         </div>
@@ -674,13 +685,7 @@ export default function LandingPage() {
                 </span>
               </Link>
               <p className="footer-tagline">Practical cybersecurity learning for the next generation of defenders.</p>
-              <div className="footer-socials">
-                {SOCIALS.map((s) => (
-                  <a key={s.label} href={s.href} className="footer-social" aria-label={s.label} target="_blank" rel="noopener noreferrer">
-                    <SvgIcon name={s.icon} size={20} stroke={2} />
-                  </a>
-                ))}
-              </div>
+              <SocialLinks variant="icons" scope="academy" size="md" />
             </div>
             {FOOTER_LINKS.map((group) => (
               <div key={group.group} className="footer-link-col">
@@ -690,6 +695,11 @@ export default function LandingPage() {
                     {item.label}
                   </a>
                 ))}
+                {group.group === 'Company' && (
+                  <div className="footer-company-socials">
+                    <SocialLinks variant="icons" scope="company" size="sm" />
+                  </div>
+                )}
               </div>
             ))}
             <div className="footer-language-col">

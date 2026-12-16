@@ -19,6 +19,8 @@ import {
 import { userAvatarColor, userInitials } from '../lib/avatar'
 import { profileDisplayName } from '../lib/displayName'
 import LoadError from '../components/LoadError'
+import SocialLinks from '../components/SocialLinks'
+import { CONTACT } from '../config/contact'
 import { isFreeCourse } from '../config/pricing'
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -594,7 +596,7 @@ export default function StudentDashboard() {
                     </Card>
                   )
                 }) : (
-                  <EmptyState icon="◈" title="Nothing in progress" description="Start a course from the catalogue to continue your learning here." />
+                  <EmptyState icon="◈" title="Nothing in progress" description="Start a course from the catalogue to continue your learning here." action={<SocialLinks variant="buttons" scope="academy" channels={['whatsappCommunity']} />} />
                 )
               ) : activeTab === 'completed' ? (
                 completedCourses.length > 0 ? (
@@ -807,6 +809,19 @@ export default function StudentDashboard() {
               )}
             </div>
           </Card>
+
+          {(CONTACT.academy.whatsappCommunity || CONTACT.academy.whatsapp) && (
+            <Card hoverable className="rail-card">
+              <div className="rail-card-header">
+                <div>
+                  <p className="rail-eyebrow">Community</p>
+                  <h3>Join the community</h3>
+                </div>
+              </div>
+              <p className="community-card-text">Join the community to meet other students, ask questions and share progress.</p>
+              <SocialLinks variant="buttons" scope="academy" channels={['whatsappCommunity', 'whatsapp']} />
+            </Card>
+          )}
         </aside>
       </div>
 

@@ -1,5 +1,7 @@
 const SENDLIBERTY_URL = 'https://sendliberty.com'
 
+import { CONTACT, contactFooterHtml, contactFooterText, contactLinks } from '../config/contact.js'
+
 function getConfig() {
   const { SL_API_KEY, SL_FROM } = process.env
   if (!SL_API_KEY || !SL_FROM) {
@@ -49,18 +51,31 @@ async function requestSendliberty(path, { method = 'POST', body } = {}) {
 }
 
 export function sendTemplateEmail({ to, template, data }) {
+  const links = contactLinks(CONTACT.academy)
+  const contactData = links.length
+    ? {
+      contactName: CONTACT.academy.name,
+      contactEmail: CONTACT.academy.email || '',
+      contactWhatsapp: links.find((l) => l.label === 'WhatsApp')?.href || '',
+      contactCommunity: CONTACT.academy.whatsappCommunity || '',
+      contactFooterText: contactFooterText(),
+      contactFooterHtml: contactFooterHtml(),
+    }
+    : {}
   return requestSendliberty('/api/send', {
-    body: { to, template, data },
+    body: { to, template, data: { ...data, ...contactData } },
   })
 }
 
 export function sendEmail({ to, subject, html, text, replyTo, attachments }) {
+  const footerHtml = contactFooterHtml()
+  const footerText = contactFooterText()
   return requestSendliberty('/api/send', {
     body: {
       to,
       subject,
-      html,
-      text,
+      ...(html ? { html: footerHtml ? `${html}${footerHtml}` : html } : {}),
+      ...(text ? { text: footerText ? `${text}${footerText}` : text } : {}),
       ...(replyTo ? { replyTo } : {}),
       ...(attachments ? { attachments } : {}),
     },
@@ -68,11 +83,13 @@ export function sendEmail({ to, subject, html, text, replyTo, attachments }) {
 }
 
 export function sendBatchEmail({ subject, html, text, replyTo, recipients }) {
+  const footerHtml = contactFooterHtml()
+  const footerText = contactFooterText()
   return requestSendliberty('/api/batch', {
     body: {
       subject,
-      html,
-      text,
+      ...(html ? { html: footerHtml ? `${html}${footerHtml}` : html } : {}),
+      ...(text ? { text: footerText ? `${text}${footerText}` : text } : {}),
       ...(replyTo ? { replyTo } : {}),
       recipients,
     },

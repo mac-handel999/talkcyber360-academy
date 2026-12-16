@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import { Button, Badge } from '../components/ui'
 import LoadError from '../components/LoadError'
+import SocialLinks from '../components/SocialLinks'
 import { formatPrice } from '../config/pricing'
 
 const PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded']
@@ -89,6 +90,19 @@ export default function InstructorRegistrations() {
         >
           Back to portal
         </button>
+      </div>
+
+      <div className="share-enrollment-contact">
+        <strong style={{ color: 'var(--text-primary)' }}>Share enrollment contact</strong>
+        <p>Students can reach the academy on WhatsApp or by email to get a registration number and complete payment.</p>
+        <SocialLinks
+          variant="buttons"
+          scope="academy"
+          channels={['whatsapp', 'email']}
+          message="Hello, I want to enroll in a TalkCyber360 Academy course. Please share the registration and payment details."
+          subject="Enrollment inquiry: TalkCyber360 Academy course"
+        />
+        <SocialLinks variant="icons" scope="academy" size="sm" />
       </div>
 
       {error && <div className="notice error" role="alert" style={{ marginBottom: 16 }}>{error}</div>}

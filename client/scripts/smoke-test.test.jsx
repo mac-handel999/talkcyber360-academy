@@ -4,7 +4,10 @@
 // Usage: cd client && npx vitest run scripts/smoke-test.jsx
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import '../src/i18n/config.js'
+import SocialLinks from '../src/components/SocialLinks.jsx'
+import { CONTACT, whatsappLink, mailtoLink, hasContact } from '../src/config/contact.js'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from '../src/context/AuthContext'
 
@@ -68,6 +71,9 @@ const TEST_ROUTES = [
   { path: '/instructor/submissions', label: 'Instructor submissions' },
   { path: '/instructor/certificates', label: 'Instructor certificates' },
   { path: '/instructor/announcements', label: 'Instructor announcements' },
+  { path: '/contact', label: 'Contact page' },
+  { path: '/help', label: 'Help page' },
+  { path: '/404', label: 'Not found page' },
 ]
 
 async function loadComponent(path) {
@@ -78,6 +84,9 @@ async function loadComponent(path) {
     '/dashboard': () => import('../src/pages/StudentDashboard.jsx'),
     '/courses': () => import('../src/pages/CourseCatalogue.jsx'),
     '/instructor': () => import('../src/pages/InstructorDashboard.jsx'),
+    '/contact': () => import('../src/pages/ContactPage.jsx'),
+    '/help': () => import('../src/pages/HelpPage.jsx'),
+    '/404': () => import('../src/pages/NotFoundPage.jsx'),
   }
   const mod = mods[path] ?? (() => import('../src/pages/InstructorSection.jsx'))
   return (await mod()).default
@@ -93,7 +102,7 @@ describe('Smoke test — all routes render without errors', () => {
           const Component = await loadComponent(path)
 
           // Mock apiFetch for data-dependent pages
-          if (path === '/dashboard' || path === '/courses' || path === '/') {
+          if (path === '/dashboard' || path === '/courses' || path === '/' || path === '/contact' || path === '/help' || path === '/404') {
             mockApiFetch.mockResolvedValue([])
           }
           if (path === '/') {
@@ -124,4 +133,53 @@ describe('Smoke test — all routes render without errors', () => {
       }
     })
   }
+})
+
+
+describe('SocialLinks — contact config', () => {
+  it('builds wa.me links with url-encoded greeting', () => {
+    expect(whatsappLink({ whatsapp: '+234 801-234 5678' }, 'Hello there')).toBe(
+      'https://wa.me/2348012345678?text=Hello%20there',
+    )
+    expect(whatsappLink({ whatsapp: '' }, 'hi')).toBe('')
+  })
+
+  it('builds mailto links with subject', () => {
+    expect(mailtoLink({ email: 'support@example.com' }, { subject: 'Hi there' })).toBe(
+      'mailto:support@example.com?subject=Hi+there',
+    )
+    expect(mailtoLink({ email: '' })).toBe('')
+  })
+
+  it('reports no contact for an empty entry', () => {
+    expect(hasContact({ whatsapp: '', email: '', linkedin: '', x: '', facebook: '', youtube: '', website: '', whatsappCommunity: '' })).toBe(false)
+  })
+
+  it('renders links passed via entries with accessible labels', () => {
+    render(
+      <SocialLinks
+        variant="buttons"
+        entries={[
+          { key: 'whatsapp', href: 'https://wa.me/2348012345678?text=Hello', label: 'Chat on WhatsApp', external: true },
+          { key: 'email', href: 'mailto:support@example.com', label: 'Email us', external: false },
+        ]}
+      />,
+    )
+    const whatsapp = screen.getByRole('link', { name: 'Chat on WhatsApp' })
+    expect(whatsapp.getAttribute('href')).toContain('wa.me/2348012345678')
+    expect(whatsapp.getAttribute('target')).toBe('_blank')
+    expect(whatsapp.getAttribute('rel')).toContain('noopener')
+    expect(screen.getByRole('link', { name: 'Email us' }).getAttribute('href')).toBe('mailto:support@example.com')
+  })
+
+  it('renders nothing when no channels are configured', () => {
+    const { container } = render(<SocialLinks variant="icons" scope="academy" />)
+    // The shipped config has empty values, so no dead icons may appear.
+    // (If contact values are filled in, this expectation flips with them.)
+    if (!hasContact(CONTACT.academy)) {
+      expect(container.querySelectorAll('a').length).toBe(0)
+    } else {
+      expect(container.querySelectorAll('a').length).toBeGreaterThan(0)
+    }
+  })
 })

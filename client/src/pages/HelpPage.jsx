@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Button } from '../components/ui'
+import SocialLinks from '../components/SocialLinks'
+import { CONTACT } from '../config/contact'
 
 export default function HelpPage() {
+  const { t } = useTranslation()
+  const academy = CONTACT.academy
   return (
     <div className="profile-page" style={{ minHeight: '100vh' }}>
       <section className="profile-header">
@@ -29,6 +34,21 @@ export default function HelpPage() {
                 Use the "Forgot password" link on the sign-in page, or contact support.
               </p>
             </div>
+          </div>
+          <div className="contact-channels" style={{ marginBottom: 24 }}>
+            <h3 style={{ margin: 0 }}>{t('contact.allChannels')}</h3>
+            {academy.hours && (
+              <p className="contact-hours">
+                <strong>{t('contact.hours')}:</strong> {academy.hours}
+              </p>
+            )}
+            <SocialLinks variant="list" scope="both" size="md" />
+            <SocialLinks variant="buttons" scope="academy" channels={['whatsappCommunity']} />
+            <p style={{ margin: 0 }}>
+              <Link to="/contact">{t('contact.contactUs')}</Link>
+              {' · '}
+              <a href="/#faq">{t('contact.faqLink')}</a>
+            </p>
           </div>
           <Button variant="outline" size="md" asChild>
             <Link to="/dashboard">Back to dashboard</Link>

@@ -13,6 +13,7 @@ import {
   TabPanel,
 } from '../components/ui'
 import LoadError from '../components/LoadError'
+import SocialLinks from '../components/SocialLinks'
 import { getPricing, getCoursePlans, computeExpiry, formatPrice } from '../config/pricing'
 
 const lessonStatusIcon = (status) => {
@@ -303,6 +304,16 @@ export default function CourseDetail() {
           <p style={{ marginTop: 12, fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
             Payments are made manually (bank transfer or mobile money). Use your registration number as the payment reference.
           </p>
+          <div className="how-to-enroll-contact">
+            <SocialLinks
+              variant="buttons"
+              scope="academy"
+              channels={['whatsapp', 'email']}
+              message={`Hello, I want to enroll in ${course.course_name} (${plans.map((p) => `${p.months} months ${formatPrice(p.price)}`).join(' or ')}). Please share the registration and payment details.`}
+              subject={`Enrollment inquiry: ${course.course_name}`}
+              body={`Hello, I want to enroll in ${course.course_name} (${plans.map((p) => `${p.months} months ${formatPrice(p.price)}`).join(' or ')}). Please share the registration and payment details.`}
+            />
+          </div>
         </section>
       )}
 

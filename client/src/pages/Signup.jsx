@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { Button } from '../components/ui'
+import SocialLinks from '../components/SocialLinks'
 
 export default function Signup() {
   const [fullName, setFullName] = useState('')
@@ -202,6 +203,10 @@ export default function Signup() {
         <p className="auth-switch">
           Already enrolled? <Link to="/login">Sign in to your account</Link>
         </p>
+        <div className="auth-contact-help">
+          <p>Need help? <Link to="/contact">Contact us</Link></p>
+          <SocialLinks variant="buttons" scope="academy" channels={['whatsapp', 'email', 'whatsappCommunity']} />
+        </div>
         <p className="auth-security-note"><span>◈</span> Your account is protected with secure authentication.</p>
       </div>
     </section>

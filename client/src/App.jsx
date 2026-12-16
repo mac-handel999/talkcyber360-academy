@@ -22,6 +22,8 @@ import TranscriptPage from './pages/TranscriptPage'
 import HelpPage from './pages/HelpPage'
 import FeedbackPage from './pages/FeedbackPage'
 import StaffOnly from './pages/StaffOnly'
+import ContactPage from './pages/ContactPage'
+import NotFoundPage from './pages/NotFoundPage'
 import InstructorSection from './pages/InstructorSection'
 import InstructorRegistrations from './pages/InstructorRegistrations'
 
@@ -36,6 +38,7 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/certificates/:publicId" element={<CredentialVerification />} />
+            <Route path="/contact" element={<ContactPage />} />
 
             {/* Authenticated routes — wrapped in persistent app shell */}
             <Route
@@ -78,6 +81,7 @@ export default function App() {
               } />
               <Route path="*" element={<HomeRedirect />} />
             </Route>
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </AuthProvider>
       </BrowserRouter>

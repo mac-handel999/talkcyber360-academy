@@ -6,8 +6,10 @@
 
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '../context/AuthContext'
 import { SvgIcon } from './ui/icons'
+import { contactEntry, mailtoLink, whatsappLink } from '../config/contact'
 
 const GROUPS = [
   {
@@ -30,15 +32,32 @@ const GROUPS = [
     items: [
       { label: 'Help', href: '/help', icon: 'Share2' },
       { label: 'Feedback', href: '/feedback', icon: 'Share2' },
+      { label: 'Contact us', href: '/contact', icon: 'Share2' },
     ],
   },
 ]
 
 export default function ProfileDrawer({ open, onOpenChange, profile }) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { signOut } = useAuth()
   const displayName = (profile && profile.username) || 'Learner'
   const role = (profile && profile.role) || 'student'
+
+  const academy = contactEntry('academy')
+  const whatsappHref = whatsappLink(academy, t('contact.whatsappGreeting'))
+  const emailHref = mailtoLink(academy, { subject: t('contact.emailSubject') })
+  const communityHref = String(academy.whatsappCommunity || '').trim()
+  const externalSupportItems = [
+    ...(whatsappHref ? [{ label: t('contact.chatOnWhatsApp'), href: whatsappHref, icon: 'Share2', external: true }] : []),
+    ...(emailHref ? [{ label: t('contact.emailUs'), href: emailHref, icon: 'Mail', external: true }] : []),
+    ...(communityHref ? [{ label: t('contact.joinCommunity'), href: communityHref, icon: 'Users', external: true }] : []),
+  ]
+  const groups = GROUPS.map((group) => (
+    group.title === 'Support'
+      ? { ...group, items: [...group.items, ...externalSupportItems] }
+      : group
+  ))
 
   const close = useCallback(() => onOpenChange(false), [onOpenChange])
 
@@ -94,20 +113,33 @@ export default function ProfileDrawer({ open, onOpenChange, profile }) {
         </div>
 
         <nav className="ui-profile__nav">
-          {GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.title} className="ui-profile__group">
               <p className="ui-profile__group-title">{group.title}</p>
               <ul className="ui-profile__list">
                 {group.items.map((item) => (
                   <li key={item.label} className="ui-profile__list-item">
-                    <button
-                      type="button"
-                      className="ui-profile__list-link"
-                      onClick={() => { close(); navigate(item.href) }}
-                    >
-                      <SvgIcon name={item.icon} size={16} stroke={2} />
-                      <span>{item.label}</span>
-                    </button>
+                    {item.external ? (
+                      <a
+                        href={item.href}
+                        className="ui-profile__list-link ui-profile__list-link--external"
+                        target={item.href.startsWith('mailto:') ? undefined : '_blank'}
+                        rel={item.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
+                        onClick={close}
+                      >
+                        <SvgIcon name={item.icon} size={16} stroke={2} />
+                        <span>{item.label}</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className="ui-profile__list-link"
+                        onClick={() => { close(); navigate(item.href) }}
+                      >
+                        <SvgIcon name={item.icon} size={16} stroke={2} />
+                        <span>{item.label}</span>
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
